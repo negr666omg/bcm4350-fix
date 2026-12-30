@@ -58,7 +58,7 @@ Patch 0001:
 - Logs the station-info version/length once, plus raw tx_rspec/rx_rspec when firmware returns a complete v7 structure.
 
 Patch 0002:
-- Logs the main firmware file name, size, reset vector, TCM base/size, NVRAM/CLM/TXCAP sizes, board type, antenna SKU, and OTP-valid state for BCM4350.
+- Logs the main firmware, NVRAM, CLM, and TXCAP base names and sizes, reset vector, TCM base/size, board type, antenna SKU, and OTP-valid state for BCM4350.
 - Does not change firmware selection or firmware download.
 
 Neither patch forces HT40, modifies transmit power, changes regulatory limits, or alters the firmware image. The first test objective is to learn whether the reported 6/18 Mbit/s rates were incorrectly labelled as legacy and to capture actual association HT parameters.
