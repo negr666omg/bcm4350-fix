@@ -4,7 +4,8 @@
 set -u
 umask 077
 
-OUT="${1:-$HOME/bcm4350-diagnostics-$(date +%Y%m%d-%H%M%S).txt}"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="${1:-$REPO/reports/bcm4350-diagnostics-$(date +%Y%m%d-%H%M%S).txt}"
 mkdir -p "$(dirname "$OUT")" || exit 1
 
 # Use sudo only for read-only hardware, journal and debugfs queries.
