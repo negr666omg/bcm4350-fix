@@ -474,3 +474,12 @@ Conclusion:
 - Therefore the earlier hypothesis that Kbuild simply omitted the `DEBUG` define is not supported and is withdrawn.
 - Despite this, compiler diagnostics indicate `debug.h` selected its non-`DEBUG` inline-stub branch. Need establish whether a header undefines `DEBUG`, whether the saved command is stale/differs from the failed invocation, or whether another preprocessing detail explains the discrepancy.
 - No source/header modifications, install, or module load have been performed.
+
+
+### Follow-up: found an x86 header that undefines DEBUG
+
+- User checked `debug.h` and searched the source/header trees for `#undef DEBUG`.
+- The saved compile command for `debug.o` contains `-DDEBUG`.
+- The only explicit undef found in the searched trees is `/usr/lib/modules/7.4.0-6-cachyos/build/arch/x86/include/asm/pci_x86.h:13`.
+- This is a plausible explanation for why `debug.h` selects its inline stubs despite `-DDEBUG`, but include order in the failing `debug.c` translation unit has not yet been verified. Do not patch source based only on the grep result.
+- Next inspect the x86 header around line 13 and the actual preprocessed `debug.c` / inclusion order to verify whether this undef executes before `#include "debug.h"`.
