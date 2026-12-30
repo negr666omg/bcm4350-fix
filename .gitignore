@@ -1,0 +1,5 @@
+# Proprietary Apple kext and extracted offload firmware; never commit these.
+AirPortBrcmNIC
+**/AirPortBrcmNIC
+Apple_BCM4350_7.77.0.0_dlarray.bin
+Apple_BCM4350_CLM_reference_dump.zip
