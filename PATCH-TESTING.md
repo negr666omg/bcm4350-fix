@@ -2,7 +2,17 @@
 
 # Patch test procedure
 
-Current diagnostic patches are on dev/bcm4350-investigation. Both have been successfully applied and compiled into brcmfmac.ko against the installed 7.4.0-6-cachyos build tree. MODPOST and BTF completed and vermagic matches. Runtime testing has not been performed; do not install or load the module yet. The patches target the in-tree Linux brcmfmac driver and are intended to be distro-independent; they are not a universal prebuilt .ko.
+Current branch: `dev/bcm4350-investigation`.
+
+**Current verified status (2026-12-30):**
+- GitHub Actions applies the maintained diagnostic stack to seven Linux/CachyOS source refs: all seven compatibility jobs passed in [run 52720351566](https://github.com/negr666omg/bcm4350-fix/actions/runs/52720351566).
+- The CachyOS 7.4 CI build compiles and links `brcmfmac.ko` and `wcc/brcmfmac-wcc.ko` in [run 52720351603](https://github.com/negr666omg/bcm4350-fix/actions/runs/52720351603).
+- CI is a compile/link smoke test only: `Module.symvers` is missing in the prepared CI tree, MODPOST emits 225+ unresolved-symbol warnings, and CI `vermagic` differs from the user's running kernel. **Never install the CI artifact.**
+- For an exact local build, update this repo and run `bash ~/src/bcm4350-fix/scripts/build-local-brcmfmac.sh`. The script requires the running `7.4.0-6-cachyos` kernel's local `Module.symvers`, backs up previous build outputs and verifies MODPOST/vermagic. It never installs or loads modules.
+- For a single read-only diagnostic capture, run `bash ~/src/bcm4350-fix/scripts/collect-brcmfmac-diagnostics.sh`. It redacts MAC and SSID-bearing lines and does not alter networking or driver state.
+- Runtime test is still **not performed**. Do not install or load the module until local exact-kernel build metadata is reviewed and a reversible test plan is prepared.
+
+The patches target the in-tree Linux brcmfmac driver; they are not universal prebuilt modules. The ratespec and retry-counter patches improve host-side reporting/diagnostics; they do not themselves change firmware rate control or guarantee higher throughput.
 
 ## 1. Get the branch
 
