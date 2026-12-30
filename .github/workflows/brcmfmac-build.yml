@@ -33,7 +33,7 @@ jobs:
             patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch
           grep -q 'BRCMF_RSPEC_ENCODING_MASK.*0x03000000' \
             patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch
-          ! grep -R -E '^\\+#define BRCMF_RSPEC_ENCODING_MASK[[:space:]]+0x07000000' patches
+          ! grep -R -F '+#define BRCMF_RSPEC_ENCODING_MASK' patches | grep -q '0x07000000'
 
       - name: Install LLVM and kernel build dependencies
         run: |
