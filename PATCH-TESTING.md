@@ -32,15 +32,16 @@ If either check fails, stop and send the full error output. Do not use --reject,
 
 ## 4. Build only the brcmfmac module
 
-Use the headers/build tree for the currently running kernel. This CachyOS kernel was built with Clang; use LLVM=1 LLVM_IAS=1 so Kbuild selects the matching LLVM toolchain:
+Use the headers/build tree for the currently running kernel. This CachyOS kernel was built with Clang; use LLVM=1 LLVM_IAS=1 so Kbuild selects the matching LLVM toolchain. Because this test invokes the brcmfmac subdirectory directly with M=..., it bypasses the parent brcm80211/Makefile, which normally adds -DDEBUG when CONFIG_BRCMDBG=y. Pass KCFLAGS=-DDEBUG explicitly; otherwise debug.c is compiled while debug.h supplies conflicting inline stubs:
 
     KDIR="/usr/lib/modules/$(uname -r)/build"
     MODDIR="$HOME/Downloads/cachyos-7.4.0-5-bcm4350-test/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
 
     test -f "$KDIR/Makefile"
     test -f "$KDIR/Module.symvers"
-    grep '^CONFIG_BRCMFMAC=' "$KDIR/.config"
-    make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 modules
+    grep -E '^CONFIG_BRCM(FMAC|DBG|TRACING)=' "$KDIR/.config"
+    make -C "$KDIR" M="$MODDIR" clean
+    make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG modules
 
 Then check the artifact:
 
