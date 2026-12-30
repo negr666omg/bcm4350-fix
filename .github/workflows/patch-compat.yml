@@ -45,7 +45,7 @@ jobs:
       - name: Validate shell scripts
         run: |
           set -euo pipefail
-          for script in scripts/*.sh; do
+          for script in megadump.sh scripts/*.sh; do
             bash -n "$script"
           done
 
