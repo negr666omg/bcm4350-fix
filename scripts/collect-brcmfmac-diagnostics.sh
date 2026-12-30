@@ -23,7 +23,8 @@ redact() {
     }
 
     section "SYSTEM"
-    run uname -a
+    run uname -r
+    run uname -m
     run cat /etc/os-release
     for f in sys_vendor product_name board_name; do
         p="/sys/class/dmi/id/$f"
