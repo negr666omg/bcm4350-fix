@@ -113,7 +113,7 @@ verify_hash include_generated_utsrelease_sha256 "$KDIR/include/generated/utsrele
 verify_hash include_generated_bounds_sha256 "$KDIR/include/generated/bounds.h"
 verify_hash include_generated_asm_offsets_sha256 "$KDIR/include/generated/asm-offsets.h"
 
-tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+tar --format=gnu --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
     --exclude='compile.h' --exclude='*.cmd' \
     -cf - -C "$KDIR" include/config include/generated arch/x86/include/generated |
     gzip -n > "$TMP/local-generated-build-headers.tar.gz"

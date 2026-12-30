@@ -25,6 +25,7 @@ jobs:
           set -euo pipefail
           bash -n megadump.sh
           bash -n scripts/collect-a1708-megadump.sh
+          bash -n scripts/publish-kernel-abi.sh
           bash -n scripts/install-brcmfmac-test.sh
           bash -n scripts/rollback-stock-brcmfmac.sh
           bash -n scripts/check-brcmfmac-runtime.sh
@@ -35,60 +36,59 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed base-devel bc bison cpio flex git kmod libelf openssl pahole perl python rsync tar zstd clang llvm lld
 
-      - name: Find latest mega-dump and require exact ABI inputs
+      - name: Find latest one-time kernel ABI snapshot
         id: abi
         run: |
           set -euo pipefail
-          ARCHIVE="$(find reports -maxdepth 1 -type f -name 'a1708-megadump-*.tar.gz' -printf '%f\n' | sort | tail -n 1)"
+          ARCHIVE="$(find reports -maxdepth 1 -type f -name 'kernel-abi-*.tar.gz' -printf '%f\n' | sort | tail -n 1)"
           if [[ -z "$ARCHIVE" ]]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "No mega-dump found; refusing to build an installable artifact."
+            echo "No kernel ABI-only snapshot found. Publish one with scripts/publish-kernel-abi.sh."
             exit 0
           fi
-          ROOT="$RUNNER_TEMP/a1708-abi"
+          ROOT="$RUNNER_TEMP/kernel-abi"
           mkdir -p "$ROOT"
           tar -tzf "reports/$ARCHIVE" >/dev/null
           tar -xzf "reports/$ARCHIVE" -C "$ROOT"
-          DUMP_DIR="$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d -name 'a1708-megadump-*' | head -n 1)"
-          test -n "$DUMP_DIR"
-          (cd "$DUMP_DIR" && sha256sum -c SHA256SUMS)
-          ABI_DIR="$DUMP_DIR/kernel-build-evidence"
+          SNAPSHOT_DIR="$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d -name 'kernel-abi-*' | head -n 1)"
+          [[ -n "$SNAPSHOT_DIR" && -f "$SNAPSHOT_DIR/SHA256SUMS" ]]
+          (cd "$SNAPSHOT_DIR" && sha256sum -c SHA256SUMS)
+          ABI_DIR="$SNAPSHOT_DIR/kernel-build-evidence"
           META="$ABI_DIR/metadata.txt"
-          test -s "$META"
+          [[ -s "$META" ]]
           meta() { awk -F= -v key="$1" '$1 == key {sub(/^[^=]*=/, ""); print; exit}' "$META"; }
-          KVER="$(meta KVER)"
-          VERMAGIC="$(meta BRCMFMAC_VERMAGIC)"
-          WCC_SRCVERSION="$(meta WCC_SRCVERSION)"
-          if [[ -z "$KVER" || -z "$VERMAGIC" || -z "$WCC_SRCVERSION" ]]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Mega-dump predates the exact-ABI metadata fields; publish a fresh dump with the updated collector."
-            exit 0
-          fi
-          if ! [[ "$KVER" =~ ^[A-Za-z0-9._+-]+$ ]] ||
-             [[ "$VERMAGIC" != "$KVER "* ]] ||
-             ! [[ "$WCC_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]]; then
-            echo "::error::Kernel metadata in mega-dump is malformed or inconsistent."
+
+          KVER="$(meta kernel_release)"
+          VERMAGIC="$(meta kernel_vermagic)"
+          WCC_SRCVERSION="$(meta stock_wcc_srcversion)"
+          if [[ "$(meta snapshot_type)" != "kernel-abi-only" ||
+                -z "$KVER" || -z "$VERMAGIC" || -z "$WCC_SRCVERSION" ]]; then
+            echo "::error::Kernel ABI snapshot metadata is missing or malformed."
             exit 1
           fi
+          [[ "$KVER" =~ ^[A-Za-z0-9._+-]+$ ]]
+          [[ "$VERMAGIC" == "$KVER "* ]]
+          [[ "$WCC_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]]
+
           REQUIRED="$ABI_DIR/kernel.config $ABI_DIR/Module.symvers $ABI_DIR/include-config-auto.conf $ABI_DIR/include-config-kernel.release $ABI_DIR/include-generated-autoconf.h $ABI_DIR/include-generated-utsrelease.h $ABI_DIR/include-generated-bounds.h $ABI_DIR/include-generated-asm-offsets.h $ABI_DIR/generated-build-headers.tar.gz"
           for file in $REQUIRED; do
             if [[ ! -s "$file" ]]; then
-              echo "ready=false" >> "$GITHUB_OUTPUT"
-              echo "Missing ABI input: $file"
-              exit 0
+              echo "::error::Kernel ABI snapshot is incomplete: $file"
+              exit 1
             fi
           done
-          test "$(meta GENERATED_HEADERS_SHA256)" = "$(sha256sum "$ABI_DIR/generated-build-headers.tar.gz" | awk '{print $1}')"
+          test "$(meta generated_headers_sha256)" = "$(sha256sum "$ABI_DIR/generated-build-headers.tar.gz" | awk '{print $1}')"
+
           echo "ready=true" >> "$GITHUB_OUTPUT"
           echo "abi_dir=$ABI_DIR" >> "$GITHUB_OUTPUT"
           echo "kver=$KVER" >> "$GITHUB_OUTPUT"
           echo "vermagic=$VERMAGIC" >> "$GITHUB_OUTPUT"
           echo "wcc_srcversion=$WCC_SRCVERSION" >> "$GITHUB_OUTPUT"
-          echo "Using exact target kernel: $KVER"
+          echo "Using reusable kernel ABI snapshot for: $KVER"
 
       - name: Skip artifact when no exact ABI snapshot exists
         if: steps.abi.outputs.ready != 'true'
-        run: echo "No installable artifact produced. Publish a fresh mega-dump with the updated collector."
+        run: echo "No installable artifact produced. Publish the one-time ABI-only snapshot with scripts/publish-kernel-abi.sh; do not rerun the hardware mega-dump."
 
       - name: Fetch CachyOS source
         if: steps.abi.outputs.ready == 'true'
