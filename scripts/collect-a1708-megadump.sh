@@ -9,7 +9,8 @@ STAMP="${1:-$(date +%Y%m%d-%H%M%S)}"
 DEST="$REPO/reports/a1708-megadump-$STAMP"
 KVER="$(uname -r)"
 KDIR="/usr/lib/modules/$KVER/build"
-SRC="$HOME/Downloads/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+SOURCE_ROOT="$REPO/cachyos-7.4.0-5"
+SRC="$SOURCE_ROOT/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
 RAW="$DEST/report.raw"
 REPORT="$DEST/report.txt"
 BUILD_EVIDENCE="$DEST/kernel-build-evidence"
@@ -292,8 +293,11 @@ copy_if_readable() {
     fi | grep -iE 'brcmfmac|brcmutil|BCM4350|firmware.*brcm|DMAR|IOMMU|PCIe|AER|DMA|msgbuf|pcie.*error|error.*pcie' | tail -n 700 || true
 
     section "EXISTING CACHYOS SOURCE TREE (NO DOWNLOAD / NO MODIFICATION)"
-    printf 'Expected existing source: %s\n' "$SRC"
+    printf 'Expected repo-local source: %s\n' "$SRC"
+    printf 'Source root: %s\n' "$SOURCE_ROOT"
     if [ -d "$SRC" ]; then
+        run git -C "$SOURCE_ROOT" status --short --branch
+        run git -C "$SOURCE_ROOT" log -1 --format='%H %cs %s'
         for f in Makefile cfg80211.c debug.c debug.h pcie.c msgbuf.c common.c fwil.c fwil_types.h; do
             [ -r "$SRC/$f" ] && sha256sum "$SRC/$f"
         done
@@ -342,7 +346,7 @@ copy_if_readable "$KDIR/include/generated/utsrelease.h" "$BUILD_EVIDENCE/include
 copy_if_readable "$KDIR/include/generated/bounds.h" "$BUILD_EVIDENCE/include-generated-bounds.h"
 copy_if_readable "$KDIR/include/generated/asm-offsets.h" "$BUILD_EVIDENCE/include-generated-asm-offsets.h"
 printf 'KVER=%s\nKDIR=%s\nKDIR_REAL=%s\n' "$KVER" "$KDIR" "$(readlink -f "$KDIR" 2>/dev/null || true)" > "$BUILD_EVIDENCE/metadata.txt"
-printf 'Source tree path recorded: ~/Downloads/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac\n' >> "$BUILD_EVIDENCE/metadata.txt"
+printf 'Source tree: cachyos-7.4.0-5/ (repo-local, ignored by Git)\n' >> "$BUILD_EVIDENCE/metadata.txt"
 
 (
     cd "$DEST"
