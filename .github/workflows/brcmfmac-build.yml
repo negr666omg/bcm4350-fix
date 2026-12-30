@@ -47,6 +47,10 @@ jobs:
             "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
           git -C linux apply \
             "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
+          git -C linux apply --check \
+            "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
+          git -C linux apply \
+            "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
 
       - name: Configure kernel headers for brcmfmac
         run: |
