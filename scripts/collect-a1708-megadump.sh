@@ -4,8 +4,8 @@
 set -Eeuo pipefail
 umask 077
 
-REPO="$(cd "$(dirname -- "\${BASH_SOURCE[0]}")/.." && pwd)"
-STAMP="\${1:-$(date +%Y%m%d-%H%M%S)}"
+REPO="$(cd "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+STAMP="${1:-$(date +%Y%m%d-%H%M%S)}"
 DEST="$REPO/reports/a1708-megadump-$STAMP"
 KVER="$(uname -r)"
 KDIR="/usr/lib/modules/$KVER/build"
@@ -163,7 +163,7 @@ copy_if_readable() {
 
     section "BROADCOM PCI FUNCTION / PCIe LINK"
     BDF="$(lspci -D -d 14e4:43a3 2>/dev/null | awk 'NR==1 {print $1}')"
-    printf 'BCM4350 PCI BDF: %s\n' "\${BDF:-not found}"
+    printf 'BCM4350 PCI BDF: %s\n' "${BDF:-not found}"
     if [ -n "$BDF" ]; then
         run_priv lspci -D -vv -s "$BDF"
         DEV="/sys/bus/pci/devices/$BDF"
@@ -323,6 +323,8 @@ sed -E \
     -e 's/([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}/<MAC-REDACTED>/g' \
     -e 's/(SSID:[[:space:]]*).*/\1<REDACTED>/I' \
     -e 's/(BSSID[[:space:]]*[:=][[:space:]]*).*/\1<REDACTED>/I' \
+    -e 's/^(Name:[[:space:]]*).*/\\1<REDACTED>/I' \
+    -e 's/(hostname[[:space:]]*[:=][[:space:]]*).*/\\1<REDACTED>/I' \
     -e 's#/home/[^/[:space:]]+#/home/<USER>#g' \
     -e 's/(Serial Number:[[:space:]]*).*/\1<REDACTED>/I' \
     -e 's/(UUID:[[:space:]]*).*/\1<REDACTED>/I' \
@@ -340,7 +342,7 @@ copy_if_readable "$KDIR/include/generated/utsrelease.h" "$BUILD_EVIDENCE/include
 copy_if_readable "$KDIR/include/generated/bounds.h" "$BUILD_EVIDENCE/include-generated-bounds.h"
 copy_if_readable "$KDIR/include/generated/asm-offsets.h" "$BUILD_EVIDENCE/include-generated-asm-offsets.h"
 printf 'KVER=%s\nKDIR=%s\nKDIR_REAL=%s\n' "$KVER" "$KDIR" "$(readlink -f "$KDIR" 2>/dev/null || true)" > "$BUILD_EVIDENCE/metadata.txt"
-printf 'Source tree path recorded: %s\n' "$SRC" >> "$BUILD_EVIDENCE/metadata.txt"
+printf 'Source tree path recorded: ~/Downloads/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac\n' >> "$BUILD_EVIDENCE/metadata.txt"
 
 (
     cd "$DEST"
