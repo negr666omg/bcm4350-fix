@@ -1,0 +1,35 @@
+name: Apple BCM4350 kext analysis
+
+on:
+  push:
+    paths:
+      - AirPortBrcmNIC
+      - scripts/analyze-apple-kext.sh
+      - .github/workflows/apple-kext-analysis.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository including the user-supplied kext
+        uses: actions/checkout@v4
+
+      - name: Install LLVM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm file
+
+      - name: Inspect Apple Broadcom driver
+        run: bash scripts/analyze-apple-kext.sh AirPortBrcmNIC kext-analysis.txt
+
+      - name: Upload static-analysis report
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-bcm4350-kext-analysis
+          path: kext-analysis.txt
+          if-no-files-found: error
+          retention-days: 14
