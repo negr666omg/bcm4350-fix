@@ -1,0 +1,94 @@
+name: brcmfmac compile (CachyOS 7.4)
+
+on:
+  push:
+    branches:
+      - dev/bcm4350-investigation
+  pull_request:
+    branches:
+      - dev/bcm4350-investigation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build patched brcmfmac against CachyOS 7.4
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out BCM4350 investigation
+        uses: actions/checkout@v4
+
+      - name: Install LLVM and kernel build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel bc bison cpio flex git kmod libelf openssl pahole \
+            perl python rsync zstd clang llvm lld
+
+      - name: Fetch CachyOS 7.4.0-5 source
+        run: |
+          git clone --depth=1 --single-branch \
+            --branch cachyos-7.4.0-5 \
+            https://github.com/CachyOS/linux.git linux
+
+      - name: Apply the investigation patches
+        run: |
+          set -euxo pipefail
+          git -C linux apply --check \
+            "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
+          git -C linux apply \
+            "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
+          git -C linux apply --check \
+            "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
+          git -C linux apply \
+            "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
+
+      - name: Configure kernel headers for brcmfmac
+        run: |
+          set -euxo pipefail
+          cd linux
+          make LLVM=1 defconfig
+          scripts/config --enable MODULES
+          scripts/config --enable WLAN
+          scripts/config --module CFG80211
+          scripts/config --module BRCMUTIL
+          scripts/config --module BRCMFMAC
+          scripts/config --enable BRCMDBG
+          scripts/config --enable DEBUG_FS
+          scripts/config --enable BRCMFMAC_PCIE
+          scripts/config --enable BRCMFMAC_PROTO_BCDC
+          scripts/config --enable BRCMFMAC_PROTO_MSGBUF
+          make LLVM=1 olddefconfig
+          grep -E '^CONFIG_(MODULES|WLAN|CFG80211|BRCMUTIL|BRCMFMAC|BRCMDBG|DEBUG_FS|BRCMFMAC_PCIE|BRCMFMAC_PROTO_BCDC|BRCMFMAC_PROTO_MSGBUF)=' .config
+          grep -q '^CONFIG_BRCMFMAC=m$' .config
+          grep -q '^CONFIG_BRCMDBG=y$' .config
+          make LLVM=1 -j"$(nproc)" modules_prepare
+
+      - name: Compile brcmfmac and WCC modules
+        run: |
+          set -euxo pipefail
+          MODDIR="$GITHUB_WORKSPACE/linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+          make -C "$GITHUB_WORKSPACE/linux" M="$MODDIR" \
+            LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG KBUILD_MODPOST_WARN=1 \
+            -j"$(nproc)" modules
+          test -s "$MODDIR/brcmfmac.ko"
+          test -s "$MODDIR/wcc/brcmfmac-wcc.ko"
+          modinfo "$MODDIR/brcmfmac.ko" | \
+            grep -E '^(filename|version|srcversion|vermagic|depends):'
+          modinfo "$MODDIR/wcc/brcmfmac-wcc.ko" | \
+            grep -E '^(filename|version|srcversion|vermagic|depends):'
+
+      - name: Upload compiled modules for inspection (not for installation)
+        uses: actions/upload-artifact@v4
+        with:
+          name: brcmfmac-cachyos-7.4-build
+          path: |
+            linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac/brcmfmac.ko
+            linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac/wcc/brcmfmac-wcc.ko
+          if-no-files-found: error
+          retention-days: 7
