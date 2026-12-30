@@ -27,6 +27,7 @@ jobs:
           bash -n scripts/collect-a1708-megadump.sh
           bash -n scripts/publish-kernel-abi.sh
           bash -n scripts/module-struct-size.sh
+          bash -n scripts/check-a1708-nvram.sh
           bash -n scripts/install-brcmfmac-test.sh
           bash -n scripts/rollback-stock-brcmfmac.sh
           bash -n scripts/check-brcmfmac-runtime.sh
@@ -45,6 +46,27 @@ jobs:
           SIZE="$(scripts/module-struct-size.sh "$RUNNER_TEMP/module-struct-size-test.o")"
           [[ "$SIZE" == "4" ]]
           echo "ELF section parser self-test passed: $SIZE bytes"
+
+      - name: Test A1708 NVRAM provenance audit
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/nvram-audit-test"
+          DEV="$ROOT/sysfs/bus/pci/devices/0000:02:00.0"
+          DMI="$ROOT/sysfs/class/dmi/id"
+          FW="$ROOT/firmware"
+          mkdir -p "$DEV" "$DMI" "$FW"
+          printf '0x14e4\n' > "$DEV/vendor"
+          printf '0x43a3\n' > "$DEV/device"
+          printf 'Apple Inc.\n' > "$DMI/sys_vendor"
+          printf 'MacBookPro14,1\n' > "$DMI/product_name"
+          FILE="$FW/brcmfmac4350c2-pcie.Apple Inc.-MacBookPro14,1.txt"
+          printf 'vendid=0x14e4\ndevid=0x43dc\nboardtype=0x0843\n' > "$FILE"
+          SYSFS_ROOT="$ROOT/sysfs" BRCM_FW_DIR="$FW" scripts/check-a1708-nvram.sh > "$ROOT/mismatch.log"
+          grep -q 'does not match PCI device 0x43a3' "$ROOT/mismatch.log"
+          sed -i 's/0x43dc/0x43a3/' "$FILE"
+          SYSFS_ROOT="$ROOT/sysfs" BRCM_FW_DIR="$FW" scripts/check-a1708-nvram.sh > "$ROOT/match.log"
+          grep -q 'NVRAM devid matches PCI device 0x43a3' "$ROOT/match.log"
+          echo "A1708 NVRAM provenance audit self-test passed."
 
       - name: Find latest one-time kernel ABI snapshot
         id: abi
