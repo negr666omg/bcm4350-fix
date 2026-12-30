@@ -75,3 +75,15 @@ Send:
 - output of the modinfo command.
 
 Do not upload proprietary Apple firmware or the AirPortBrcmNIC kext to this repository.
+
+## Optional: verify installed firmware payload
+
+The external linux-firmware 20261124 inventory records the raw BCM4350C2 image as 623304 bytes with SHA-256:
+
+`423c2373faf403ce39c822312f8f4810e63f5b67ea62bfd60552af119591b115`
+
+Check the installed compressed firmware after decompression:
+
+    zstd -dc /usr/lib/firmware/brcm/brcmfmac4350c2-pcie.bin.zst | sha256sum
+
+This checksum has not yet been compared with the user's local file. If it differs, do not replace the image automatically; provide the result first.
