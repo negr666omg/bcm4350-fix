@@ -799,3 +799,14 @@ No Wi-Fi settings, firmware, kernel modules or router configuration were changed
 - The currently installed main blob is old firmware 7.35.180.133; no newer board-proven Linux-format image or matching optional blob set was found. A December 25, 2026 mailing-list security report raises a CVE-2017-9417 concern for the current firmware hash; it is treated as an unverified research/security concern, not as the throughput cause.
 - The user AP is 2.4 GHz-only; missing CLM/disabled 5 GHz channels should be tracked separately from the active 2.4 GHz throughput issue.
 - Next evidence required remains actual STA_INFO v7 TX/RX ratespec, MCS/NSS/bandwidth/GI and retry/failure counters under controlled traffic. Do not force rates or rewrite NVRAM before these readings.
+
+
+## 22. NVRAM provenance mismatch found during speed research (2026-12-30)
+
+- The A1708 BCM4350 device is PCI 14e4:43a3. The current 5155-byte NVRAM text hash is 3534748e3002b261d9a762e6193151d6d6a96afe3a15e828740af609b5be250e; that exact hash belongs to C-4355__s-C1/P-hawaii_M-YSBC_V-m__m-2.5.txt, and the file contains devid=0x43dc (BCM4355).
+- This supersedes any earlier description of those bytes as verified Apple BCM4350/A1708 board NVRAM. The C2 filename symlink exists, but the target's provenance/device ID is wrong or at least unverified for this adapter.
+- The kernel does not ignore a found text NVRAM: firmware.c uses it in preference to host fallback sources, and pcie.c copies it to device TCM. If the optional file is absent, the host driver can continue without a text NVRAM buffer. The host PCIe OTP parser does not support BCM4350; whether the running firmware internally reads OTP is still unknown.
+- meisync/iyakki reports that no Apple C-4350__s-C2 file set is present in the recovery images checked for MacBookPro14,1; there is still no verified exact A1708 NVRAM replacement.
+- Added read-only NVRAM audit script scripts/check-a1708-nvram.sh; it identifies the board-specific/generic candidate, resolves symlinks, hashes the selected bytes, prints key calibration fields and warns on devid mismatch. It never writes to the system.
+- Proposed next causal test is a backed-up, reversible no-text-NVRAM A/B test against the current configuration; do not do this until exact candidate/fallback paths are audited. Preserve the generic firmware binary and do not import BCM4355 firmware or arbitrary 4350 board files.
+- Keep the conclusion graded correctly: the NVRAM mismatch is a high-priority candidate for the low-rate symptom, not a proven root cause. The actual PHY rates, retries, and measured goodput still decide.

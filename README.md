@@ -106,3 +106,8 @@ The Apple `AirPortBrcmNIC` binary retained in this repository is a host-side mac
 ## Research notes — December 30, 2026
 
 No verified alternative Linux driver was found for BCM4350 PCIe `14e4:43a3`; use upstream `brcmfmac`. The C2 model-specific NVRAM symlink already exists on the target system. Missing CLM/TXCAP does not currently explain the 2.4 GHz throughput symptom. See [EXTERNAL-RESEARCH-2026-12.md](EXTERNAL-RESEARCH-2026-12.md) and [RESEARCH.md](RESEARCH.md) for cited community reports, firmware provenance, security notes and the next required STA_INFO v7 rate/retry measurements.
+
+
+## NVRAM provenance warning — December 30, 2026
+
+The existing C2 model-specific filename on the A1708 does not prove its contents are correct. The 5155-byte file currently documented in this investigation hashes to an Apple C-4355__s-C1 NVRAM and contains devid=0x43dc (BCM4355), while this Mac's card is 14e4:43a3 (BCM4350). This is a high-priority speed hypothesis, not a proven cause. Do not reuse BCM4355 data as an A1708 fix. Run the read-only audit script first; see EXTERNAL-RESEARCH-2026-12.md for sources and the reversible A/B plan.

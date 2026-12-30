@@ -616,3 +616,14 @@ A later note above said the local working directories had been deleted by the us
 - The main BCM4350 rev-5 image was introduced in 2015 and still appears unchanged as firmware 7.35.180.133 in the checked 2026 linux-firmware snapshot. A 2026-12-25 linux-firmware list message raises a CVE-2017-9417 concern for this blob; it is security context, not a throughput explanation.
 - Since the user's AP is 2.4 GHz-only, absent CLM and disabled 5 GHz channels are not the leading explanation for current traffic speed.
 - The actionable next measurement is valid STA_INFO v7 `tx_rspec`/`rx_rspec`, MCS/NSS/bandwidth/GI and retry/failure deltas during a controlled transfer. No rate forcing, NVRAM edits, firmware substitutions or router changes are justified yet.
+
+
+## 2026-12-30 — NVRAM identity mismatch: new priority for the speed investigation
+
+- Corrected an earlier assumption: the existing C2-prefixed model-specific NVRAM symlink is present, but its target is not verified for BCM4350.
+- The exact active 5155-byte text NVRAM digest 3534748e3002b261d9a762e6193151d6d6a96afe3a15e828740af609b5be250e matches Apple's C-4355__s-C1/P-hawaii_M-YSBC_V-m__m-2.5.txt in independent T2 firmware manifests. The embedded devid=0x43dc identifies BCM4355, while the actual adapter is PCI 14e4:43a3 BCM4350.
+- This establishes a source/device identity mismatch, not a proven throughput cause. Older text that called this “Apple MacBookPro14,1 BCM4350 NVRAM” is superseded.
+- Independent MacBookPro14,1 recovery-image research reports no Apple C-4350__s-C2 extra Wi-Fi file set for this non-T2 model. No correct Apple-extracted A1708 BCM4350 NVRAM has yet been located.
+- Linux brcmfmac uses a found .txt file and copies the parsed buffer to device TCM; if no file is found, the optional NVRAM request may complete without a text buffer. The checked host PCIe code does not parse BCM4350 OTP; whether firmware itself reads OTP remains unverified.
+- A MacBook12 BCM4350 project recommends a minimal country/regrev text based on OTP data, but its board is different; do not copy it to A1708.
+- Next experiment: read-only audit first, then a reversible A/B test with no custom .txt file and the exact same 2.4 GHz test conditions. Keep a restorable copy and check that neither model-specific nor generic fallback .txt remains during the no-file phase. Measure actual STA_INFO v7 PHY rate and retries, not only the old iw legacy-rate display.

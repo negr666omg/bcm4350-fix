@@ -235,3 +235,36 @@ An Arch user on MacBookPro14,1 reported the same firmware version (7.35.180.133)
 3. Because this router is 2.4 GHz-only, prioritize actual 2.4 GHz STA_INFO v7 PHY rate, MCS/NSS, bandwidth/GI, retries and packet failures under a controlled transfer.
 4. Keep 5 GHz regulatory/CLM investigation as a separate task, not an explanation for current 2.4 GHz application speed.
 5. The previous `iw` 6/18–24 Mbps display is not conclusive until `tx_rspec` and `rx_rspec` are decoded; the v7 structure exposes both fields and retry counters in the upstream `fwil_types.h`: https://github.com/torvalds/linux/blob/master/drivers/net/wireless/broadcom/brcm80211/brcmfmac/fwil_types.h
+
+
+## 12. Critical NVRAM provenance correction — BCM4355 bundle versus A1708 BCM4350 (2026-12-30)
+
+### Exact identity evidence
+
+- The target PCI device is 14e4:43a3, which Linux names BCM4350 (BRCM_PCIE_4350_DEVICE_ID 0x43a3). BCM4355 is a different PCI device, 14e4:43dc (BRCM_PCIE_4355_DEVICE_ID 0x43dc): https://github.com/torvalds/linux/blob/master/drivers/net/wireless/broadcom/brcm80211/include/brcm_hw_ids.h
+- The NVRAM used by the A1708 investigation has SHA-256 3534748e3002b261d9a762e6193151d6d6a96afe3a15e828740af609b5be250e, size 5155 bytes. The exact digest/size is independently indexed as P-hawaii_M-YSBC_V-m__m-2.5.txt under Apple firmware folder C-4355__s-C1: https://github.com/cook0001/T2TahoeFixup/blob/master/wifi/manifests/c-4355-s-c1.json
+- The same T2 firmware manifest places that NVRAM in C-4355__s-C1; another source records the matching file path and digest: https://github.com/bridgepatcher/BridgePatcher/blob/master/bridgepatcher/datasets/t2_wifi_data.py
+- The file itself contains devid=0x43dc, i.e. BCM4355, not the A1708's 14e4:43a3 BCM4350. This is a concrete device-ID/provenance mismatch. It does not by itself prove that firmware rejects the file or that it causes the throughput limit; a firmware parser may ignore some identity fields. However, the file's board-specific RF calibration must no longer be described as verified A1708/BCM4350 calibration.
+- This corrects earlier notes and the third-party vrilutza/MacBookPro14.1 repository's claim that these bytes are Apple-extracted model-specific BCM4350 NVRAM. Its own firmware README names the source as C-4355__s-C1/P-hawaii_M-YSBC_V-m__m-2.5.txt: https://github.com/vrilutza/MacBookPro14.1/blob/master/firmware/README.md
+
+### Is there an Apple BCM4350 board file for MacBookPro14,1?
+
+- A separate project (meisync/iyakki) records a real MacBookPro14,1 board ID Mac-B4831CEBD52A0C4C, a BCM4350/5 PCIe device, and a successful load of the generic linux-firmware .bin; its October 2026 notes say the model-specific .txt and .clm_blob were absent on that machine.
+- The same project's recovery-image research reports that it found no wifi/C-4350__s-C2/ directory in the MacBookPro14,1 recovery image or in the other tested macOS recovery images. It therefore keeps the generic linux-firmware BCM4350 binary and does not invent an Apple board file: https://github.com/meisync/iyakki/blob/main/docs/MAC-WIFI-BLUETOOTH-SETUP.md
+- This is independent community research, not a statement from Apple. No verified Apple-extracted 14e4:43a3 NVRAM for MacBookPro14,1 has been found in this investigation. The exact correct model calibration remains unknown.
+
+### Why the wrong .txt matters to this driver
+
+- In the checked CachyOS 7.4.0-5 Linux source, brcmf_fw_request_nvram_done() prefers the requested firmware .txt if it exists. Only when it does not exist does the host-side loader try bcm47xx NVRAM and then an EFI variable; this NVRAM request is optional.
+- The PCIe download routine brcmf_pcie_download_fw_nvram() copies a supplied NVRAM buffer directly into device TCM. If the optional buffer is absent, it logs "No matching NVRAM file found" and proceeds without downloading a text NVRAM buffer. Source: https://github.com/CachyOS/linux/blob/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c and https://github.com/CachyOS/linux/blob/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac/firmware.c
+- The host driver's brcmf_pcie_read_otp() explicitly returns "OTP not supported on this chip" for chips outside its listed cases, including BCM4350. This means Linux's PCIe host driver does not parse/copy BCM4350 OTP into its own board-type structure. It does not establish whether the Broadcom firmware itself reads on-chip OTP internally.
+- A different 12-inch MacBook project (same broad PCI ID family, different board/model) claims its BootCamp driver reads calibration from on-chip OTP and recommends a minimal text override containing only ccode and regrev: https://github.com/WiltonH/macbook12-wifi-driver
+- That MacBook12 recipe is not validated on MacBookPro14,1. Do not copy its full NVRAM, minimal country values, or any other model's TX-power tables as an A1708 fix.
+
+### Corrected diagnosis and safe next test
+
+- The board-specific C2 alias really exists, but it points to bytes from the wrong Apple firmware family. Its presence does not establish that the NVRAM is correct.
+- Keep the currently installed file backed up. First run the new read-only scripts/check-a1708-nvram.sh; it identifies the exact board-specific file selected before generic fallback, prints its digest and key identity fields, and flags an embedded devid mismatch. It changes nothing.
+- The next causal test should compare the same 2.4 GHz AP, channel, position and throughput server with the current text NVRAM versus the optional-file-absent fallback, restoring the original file immediately after the test. Before carrying this out, verify which model-specific and generic files are present so that no fallback copy silently remains.
+- A no-file test is an experiment, not a recommended permanent configuration: the host loader allows it, but actual BCM4350 internal OTP/default behaviour on this A1708 has not yet been measured. Record the boot log's NVRAM result, association PHY rate and retry counters as well as application goodput.
+- Do not change the generic brcmfmac4350c2-pcie.bin, use the BCM4355 hawaii.trx, or force MCS/HT40 based on this finding.

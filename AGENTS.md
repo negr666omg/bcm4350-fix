@@ -130,3 +130,11 @@ These results validate the CI workflows, **not** a runtime fix or an installable
 - Never change NVRAM calibration or substitute a different chip's firmware without board-specific evidence.
 - The actual next throughput data must include STA_INFO v7 TX/RX ratespec, MCS/NSS, bandwidth/GI and retry/failure counter deltas.
 - The ELF section-size helper must parse GNU readelf's wide section-table columns correctly and pass its CI synthetic-object self-test before publishing a new ABI snapshot.
+
+
+## BCM4350 NVRAM provenance rule (2026-12-30)
+
+- The A1708's 14e4:43a3 is BCM4350. The previously used 5155-byte NVRAM hash 3534748e3002b261d9a762e6193151d6d6a96afe3a15e828740af609b5be250e belongs to Apple C-4355__s-C1 and contains devid=0x43dc (BCM4355). Do not describe it as proven A1708 calibration.
+- A matching model-specific symlink only proves the filename exists; it does not prove the target data matches the device. Read-only audit via scripts/check-a1708-nvram.sh must precede any NVRAM A/B test.
+- Do not copy a full NVRAM, TX power tables, .bin, CLM or TXCAP from BCM4355 or another BCM4350 Mac board. No exact MacBookPro14,1 14e4:43a3 NVRAM has been verified yet.
+- Any no-text-NVRAM experiment must be reversible, retain a backup, account for generic fallback files, and record same-condition speed plus actual STA_INFO v7 rates/retries. It is not a permanent fix until measured.
