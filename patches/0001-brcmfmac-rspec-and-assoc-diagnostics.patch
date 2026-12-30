@@ -27,7 +27,7 @@ HT/VHT MCS/NSS fields.
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
-@@ -3177,6 +3177,98 @@ brcmf_cfg80211_get_station_ibss(struct brcmf_if *ifp,
+@@ -3177,6 +3269,98 @@ brcmf_cfg80211_get_station_ibss(struct brcmf_if *ifp,
  	return 0;
  }
  
