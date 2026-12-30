@@ -51,19 +51,37 @@ grep -q '^CONFIG_BRCMFMAC=m$' "$KDIR/.config" ||
 [[ "$(cat "$KDIR/include/config/kernel.release")" == "$KVER" ]] ||
     die "include/config/kernel.release does not match running kernel."
 
-CORE_VERMAGIC="$(modinfo -k "$KVER" -F vermagic brcmfmac 2>/dev/null || true)"
-CORE_SRCVERSION="$(modinfo -k "$KVER" -F srcversion brcmfmac 2>/dev/null || true)"
-CORE_PATH="$(modinfo -k "$KVER" -n brcmfmac 2>/dev/null || true)"
-WCC_VERMAGIC="$(modinfo -k "$KVER" -F vermagic brcmfmac_wcc 2>/dev/null || true)"
-WCC_SRCVERSION="$(modinfo -k "$KVER" -F srcversion brcmfmac_wcc 2>/dev/null || true)"
-[[ "$CORE_VERMAGIC" == "$KVER "* ]] || die "Cannot verify stock brcmfmac vermagic for $KVER."
-[[ "$WCC_VERMAGIC" == "$KVER "* ]] || die "Cannot verify stock brcmfmac_wcc vermagic for $KVER."
-[[ "$CORE_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]] || die "Cannot verify stock brcmfmac srcversion."
-[[ "$WCC_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]] || die "Cannot verify installed brcmfmac_wcc srcversion."
-[[ -n "$CORE_PATH" ]] || die "Cannot resolve the installed stock brcmfmac module."
-CORE_PATH="$(realpath -e -- "$CORE_PATH")"
+# Do not use "modinfo -k" here. On some CachyOS installs the module
+# indexes (modules.dep.bin/modules.alias.bin) are mode 0600 root:root, so an
+# unprivileged publisher cannot resolve module names through those indexes.
+# Read metadata directly from the package-owned files under kernel/ instead.
+MODDIR="/usr/lib/modules/$KVER"
+MODULE_ROOT="$MODDIR/kernel"
+[[ -d "$MODULE_ROOT" ]] || die "Installed kernel module tree missing: $MODULE_ROOT"
+
+find_stock_module() {
+    local pattern="$1" path
+    path="$(find "$MODULE_ROOT" -type f -name "$pattern" -print -quit)"
+    [[ -n "$path" ]] || die "Cannot find package-owned stock module matching $pattern under $MODULE_ROOT."
+    realpath -e -- "$path"
+}
+
+CORE_PATH="$(find_stock_module 'brcmfmac.ko*')"
+WCC_PATH="$(find_stock_module 'brcmfmac-wcc.ko*')"
+CORE_NAME="$(modinfo -F name "$CORE_PATH" 2>/dev/null || true)"
+CORE_VERMAGIC="$(modinfo -F vermagic "$CORE_PATH" 2>/dev/null || true)"
+CORE_SRCVERSION="$(modinfo -F srcversion "$CORE_PATH" 2>/dev/null || true)"
+WCC_NAME="$(modinfo -F name "$WCC_PATH" 2>/dev/null || true)"
+WCC_VERMAGIC="$(modinfo -F vermagic "$WCC_PATH" 2>/dev/null || true)"
+WCC_SRCVERSION="$(modinfo -F srcversion "$WCC_PATH" 2>/dev/null || true)"
+[[ "$CORE_NAME" == "brcmfmac" ]] || die "Unexpected core module name in $CORE_PATH: $CORE_NAME"
+[[ "$WCC_NAME" == "brcmfmac_wcc" ]] || die "Unexpected WCC module name in $WCC_PATH: $WCC_NAME"
+[[ "$CORE_VERMAGIC" == "$KVER "* ]] || die "Cannot verify stock brcmfmac vermagic from $CORE_PATH."
+[[ "$WCC_VERMAGIC" == "$KVER "* ]] || die "Cannot verify stock brcmfmac_wcc vermagic from $WCC_PATH."
+[[ "$CORE_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]] || die "Cannot verify stock brcmfmac srcversion from $CORE_PATH."
+[[ "$WCC_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]] || die "Cannot verify stock brcmfmac_wcc srcversion from $WCC_PATH."
 case "$CORE_PATH" in
-    */kernel/*) ;;
+    "$MODULE_ROOT"/*) ;;
     *) die "Refusing to snapshot an override instead of the package-owned brcmfmac: $CORE_PATH" ;;
 esac
 LIVE_CORE_SRCVERSION="$(cat /sys/module/brcmfmac/srcversion 2>/dev/null || true)"

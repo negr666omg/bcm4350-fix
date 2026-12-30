@@ -820,3 +820,29 @@ No Wi-Fi settings, firmware, kernel modules or router configuration were changed
 - Next action is a new ABI-only capture with the updated scripts/publish-kernel-abi.sh; do not rerun the large hardware mega-dump. The snapshot will contain only hashes/metadata and the extracted stock module's .gnu.linkonce.this_module size, not the stock binary.
 - The read-only NVRAM audit script is now available. Its CI-tested environment overrides (SYSFS_ROOT, BRCM_FW_DIR) are for fixtures; on the real laptop run it without overrides.
 - No speed-setting, firmware or NVRAM file has been changed. The NVRAM provenance mismatch remains a hypothesis until a reversible A/B test and actual PHY/retry measurements are done.
+
+
+## 24. ABI publisher: root-only module index permissions (2026-12-30)
+
+### User-side evidence
+
+- The user ran the ABI publisher as the normal account after updating to commit `6f9fd8c`. The working tree was clean after moving the untracked root-level `FETCH_HEAD` file to a backup outside the repository.
+- The publisher stopped at `Cannot verify stock brcmfmac vermagic for 7.4.0-6-cachyos`.
+- `modinfo -k 7.4.0-6-cachyos brcmfmac` and the equivalent WCC name lookup both failed with `Module alias ...: No such file or directory`.
+- The module indexes `modules.alias*` and `modules.dep*` were observed as `-rw------- root root`. The user account therefore cannot read those indexes to resolve a module name.
+- Direct file-based lookups succeeded:
+  - Core: `.../kernel/drivers/net/wireless/broadcom/brcm80211/brcmfmac/brcmfmac.ko.zst`; name `brcmfmac`; vermagic `7.4.0-6-cachyos SMP preempt mod_unload`; srcversion `099C962907CEF43231D3E4D`.
+  - WCC: `.../kernel/drivers/net/wireless/broadcom/brcm80211/brcmfmac/wcc/brcmfmac-wcc.ko.zst`; internal module name `brcmfmac_wcc`; same vermagic; srcversion `48FEB72B5C763DD2CF59B61`.
+- Thus the package-owned module files and their metadata are present and readable. The failure is module-name lookup through restricted indexes, not a missing or mismatched core module. The WCC module filename uses a hyphen (`brcmfmac-wcc.ko.zst`); its internal name uses an underscore.
+
+### Publisher correction
+
+- Updated `scripts/publish-kernel-abi.sh` to locate exact package-owned `brcmfmac.ko*` and `brcmfmac-wcc.ko*` files below `/usr/lib/modules/$KVER/kernel/`, then use `modinfo -F ... <absolute-file-path>`.
+- Added checks for the internal module names, exact running-kernel vermagic, valid srcversions, and package-owned path. The existing loaded-core srcversion check remains unchanged.
+- The publisher no longer requires access to `modules.dep.bin` or `modules.alias.bin`. No permission change, `depmod`, driver reload, firmware change or system configuration change is needed.
+
+### Validation and state
+
+- Verified by the user: direct `modinfo <file>` returns valid core and WCC metadata; `CONFIG_BRCMFMAC=m`; build tree exists and its kernel release matches the running kernel.
+- The script edit is source-level only. Shell syntax/CI validation is to be checked after publishing this commit; the publisher has not yet completed and no ABI archive or driver artifact has been created from this attempt.
+- No kernel module was installed, unloaded or reloaded. Stock `brcmfmac` remains the active driver.

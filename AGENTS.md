@@ -118,7 +118,7 @@ These results validate the CI workflows, **not** a runtime fix or an installable
 - RANDSTRUCT was checked and excluded for this kernel: `CONFIG_RANDSTRUCT_NONE=y`; missing seed/hash files are expected when RANDSTRUCT is disabled.
 - Never install artifact format 1 or any artifact built before the stock struct-size gate.
 - The current workflow must compile the unpatched CachyOS source first and match stock core `srcversion`, `vermagic`, WCC `srcversion`, and `.gnu.linkonce.this_module` size. After patches, the same struct-section size must still match.
-- The ABI publisher captures only stock module fingerprints and temporary decompression output; it must not publish the module binary. The installer repeats the stock/candidate size check before writing an override.
+- The ABI publisher captures only stock module fingerprints and temporary decompression output; it must not publish the module binary. It must read package-owned core/WCC `.ko*` files directly with `modinfo <file>`, not depend on `modinfo -k` or module indexes that may be mode 0600 root:root. Do not loosen system index permissions or run `depmod` to work around publisher lookup. The installer repeats the stock/candidate size check before writing an override.
 - A successful CI job still does not prove runtime stability or improved throughput. Keep the stock driver active until the new gates pass and use the guarded installer/rollback only.
 
 

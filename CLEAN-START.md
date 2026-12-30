@@ -83,4 +83,4 @@ The hardware mega-dump already contains the machine inventory. Exact external-mo
 Run this command as your normal user, **without sudo**. It creates and commits the archive through your own Git credentials; invoking it through sudo can leave root-owned files in `.git` or cause authentication problems.
 ```
 
-This publishes only .config, Module.symvers, generated build headers and stock core/WCC module metadata. It does not repeat DMI/PCIe/Wi-Fi collection. GitHub Actions reuses the resulting reports/kernel-abi-*.tar.gz for subsequent driver source changes. Repeat only when the running kernel or its build ABI changes.
+This publishes only .config, Module.symvers, generated build headers and stock core/WCC module metadata. The publisher reads the stock `.ko*` files directly instead of resolving names through module indexes, which may be root-readable only. Do not change index permissions or run `depmod` for this step. It does not repeat DMI/PCIe/Wi-Fi collection. GitHub Actions reuses the resulting reports/kernel-abi-*.tar.gz for subsequent driver source changes. Repeat only when the running kernel or its build ABI changes.

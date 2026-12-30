@@ -17,7 +17,7 @@ git pull --ff-only origin dev/bcm4350-investigation
 Run this command as your normal user, **without sudo**. It creates and commits the archive through your own Git credentials; invoking it through sudo can leave root-owned files in `.git` or cause authentication problems.
 ```
 
-This script captures only the running kernel .config, Module.symvers, generated Kbuild headers, stock core/WCC module identities, and the stock package module's `.gnu.linkonce.this_module` section size. It verifies that the loaded core module matches the package-owned module on disk. It does not publish the module binary or repeat hardware collection. It does not repeat DMI/PCIe/hardware inventory, query Wi-Fi, scan networks or collect kernel logs.
+This script captures only the running kernel .config, Module.symvers, generated Kbuild headers, stock core/WCC module identities, and the stock package module's `.gnu.linkonce.this_module` section size. It verifies that the loaded core module matches the package-owned module on disk. It reads `brcmfmac.ko*` and `brcmfmac-wcc.ko*` directly from `/usr/lib/modules/<kernel>/kernel/` with `modinfo <file>`; it deliberately avoids `modinfo -k`, because some systems restrict the module indexes to root. Do not chmod module indexes or run `depmod` just for this publisher. It does not publish the module binary or repeat hardware collection. It does not repeat DMI/PCIe/hardware inventory, query Wi-Fi, scan networks or collect kernel logs.
 
 The resulting reports/kernel-abi-*.tar.gz is reused by every subsequent GitHub Actions patch build. Run this ABI-only capture again only after installing/updating the kernel or changing its build configuration, headers or symbol table.
 
