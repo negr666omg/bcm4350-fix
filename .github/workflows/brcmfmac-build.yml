@@ -45,7 +45,21 @@ jobs:
             clang -x c -c -o "$RUNNER_TEMP/module-struct-size-test.o" -
           SIZE="$(scripts/module-struct-size.sh "$RUNNER_TEMP/module-struct-size-test.o")"
           [[ "$SIZE" == "4" ]]
-          echo "ELF section parser self-test passed: $SIZE bytes"
+          echo "ELF section parser low-index self-test passed: $SIZE bytes"
+
+          # Exercise GNU readelf's single-token section indexes ([10], [64],
+          # etc.). The previous parser only handled split indexes such as [ 4].
+          {
+            for i in $(seq 1 12); do
+              printf '.section .abi_test_section_%02d,"a",@progbits\n.byte 0\n' "$i"
+            done
+            printf '.section .gnu.linkonce.this_module,"aw",@progbits\n.long 0\n'
+          } | clang -x assembler -c -o "$RUNNER_TEMP/module-struct-size-wide-index.o" -
+          readelf --wide --section-headers "$RUNNER_TEMP/module-struct-size-wide-index.o" |
+            grep -F '.gnu.linkonce.this_module'
+          SIZE="$(scripts/module-struct-size.sh "$RUNNER_TEMP/module-struct-size-wide-index.o")"
+          [[ "$SIZE" == "4" ]]
+          echo "ELF section parser wide-index self-test passed: $SIZE bytes"
 
       - name: Test A1708 NVRAM provenance audit
         run: |

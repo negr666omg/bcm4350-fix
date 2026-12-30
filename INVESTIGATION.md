@@ -846,3 +846,26 @@ No Wi-Fi settings, firmware, kernel modules or router configuration were changed
 - Verified by the user: direct `modinfo <file>` returns valid core and WCC metadata; `CONFIG_BRCMFMAC=m`; build tree exists and its kernel release matches the running kernel.
 - The script edit is source-level only. Shell syntax/CI validation is to be checked after publishing this commit; the publisher has not yet completed and no ABI archive or driver artifact has been created from this attempt.
 - No kernel module was installed, unloaded or reloaded. Stock `brcmfmac` remains the active driver.
+
+
+## 25. ELF section-size parser fixed for multi-digit section indexes (2026-12-30)
+
+### User-side evidence
+
+- The ABI publisher successfully found and decompressed the package-owned stock module, but scripts/module-struct-size.sh failed with an Expected exactly one .gnu.linkonce.this_module section error.
+- The retained ELF .work/kernel-abi-20261230-152527/stock-brcmfmac.ko is a valid ELF64 x86-64 relocatable object, produced from the installed stock brcmfmac.ko.zst.
+- GNU Binutils readelf version is 2.47. Its wide section table shows exactly one .gnu.linkonce.this_module section at index [64], with Size 000540 hex. The adjacent relocation section is .rela.gnu.linkonce.this_module, not a duplicate.
+- The ELF symbol table independently shows __this_module as a 1344-byte OBJECT in section 64. Thus the package-owned stock section size is directly observed as 0x540 = 1344 bytes.
+
+### Root cause and correction
+
+- The previous parser assumed [Nr] always occupied two whitespace fields and hard-coded awk fields 3 (Name) and 7 (Size). That works for single-digit section indexes printed as [ 4], but not for multi-digit indexes printed as [64] in this Binutils output.
+- Updated scripts/module-struct-size.sh to scan each wide section-table row for the exact section-name token and read the Size field four tokens later (Name → Type → Address → Offset → Size). It still rejects zero or multiple matches and non-hexadecimal sizes.
+- Expanded the exact-ABI CI self-test: retain the simple low-index object and add an assembler-generated ELF with 12 unique sections before .gnu.linkonce.this_module, forcing a multi-digit section index.
+- This is a parser correction only. It does not modify the kernel, driver, firmware, NVRAM or module files. The temporary extracted ELF is retained locally for diagnosis and is ignored by Git.
+
+### ABI significance and current state
+
+- The observed stock .gnu.linkonce.this_module size is 1344 bytes, not the previous failed artifact size of 1216 bytes. Do not infer the old candidate source/config root cause from this alone; the previous artifact was built without this measured stock-size gate.
+- The ABI publisher has not yet completed, no ABI archive has been committed, and no new driver artifact exists. The new CI test must pass before publishing a format-2 ABI snapshot.
+- Stock brcmfmac remains loaded. No module install/unload/reload, firmware modification or reboot was performed.

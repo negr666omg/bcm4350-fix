@@ -129,7 +129,7 @@ These results validate the CI workflows, **not** a runtime fix or an installable
 - Missing optional CLM/TXCAP is not a proven cause of 2.4 GHz throughput on the user's 2.4 GHz-only AP.
 - Never change NVRAM calibration or substitute a different chip's firmware without board-specific evidence.
 - The actual next throughput data must include STA_INFO v7 TX/RX ratespec, MCS/NSS, bandwidth/GI and retry/failure counter deltas.
-- The ELF section-size helper must parse GNU readelf's wide section-table columns correctly and pass its CI synthetic-object self-test before publishing a new ABI snapshot.
+- The ELF section-size helper must locate .gnu.linkonce.this_module by section-name token rather than fixed awk columns, because GNU readelf may print [ 4] or [64]. CI must test both low and multi-digit section indexes before publishing a new ABI snapshot.
 
 
 ## BCM4350 NVRAM provenance rule (2026-12-30)

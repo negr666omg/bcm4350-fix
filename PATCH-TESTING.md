@@ -49,7 +49,7 @@ Older artifacts named brcmfmac-cachyos-7.4-build are not installable: the record
 
 The only supported test-install path is scripts/install-brcmfmac-test.sh. It accepts artifact format 2 only, verifies the package-owned stock module and the loaded stock driver's srcversion, compares the stock and candidate `.gnu.linkonce.this_module` section sizes, and checks the artifact checksum/local kernel fingerprints before placing the module in updates/; it never replaces the package-owned stock file. Use scripts/rollback-stock-brcmfmac.sh to remove only the project-managed override and return module selection to the package driver. Reboot is required to activate either selection.
 
-The old artifact from run 52749865615 was rejected by the kernel because its `.gnu.linkonce.this_module` section was 1216 bytes and did not match runtime `sizeof(struct module)`. The exact root cause is not yet known. RANDSTRUCT is not the cause indicated by current evidence (`CONFIG_RANDSTRUCT_NONE=y`). Never reinstall the old format-1 artifact.
+The old artifact from run 52749865615 was rejected by the kernel because its `.gnu.linkonce.this_module` section was 1216 bytes and did not match runtime `sizeof(struct module)`. The exact root cause is not yet known. RANDSTRUCT is not the cause indicated by current evidence (`CONFIG_RANDSTRUCT_NONE=y`). Never reinstall the old format-1 artifact. The section-size parser also handles multi-digit ELF section indexes; CI covers both low- and high-index synthetic objects.
 
 The current driver changes are diagnostic: STA_INFO v7 ratespec decoding, association HT IE logging, firmware-asset logging and retry reporting. They do not force HT40/MCS or promise increased throughput. A successful CI build is not a runtime test.
 
