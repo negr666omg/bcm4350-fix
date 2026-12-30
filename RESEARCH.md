@@ -379,3 +379,12 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 - The second test reports which assets and board identifiers Linux actually selected. It does not change firmware selection.
 - The Apple macOS 7.77 payload analyzed so far is an offload-core image and cannot be substituted for the main Linux firmware. No valid newer Linux-format BCM4350 main firmware has been found yet.
 - Next gate: user runs git apply --check and module build exactly as documented. Only after both pass should a separate, reversible runtime test be planned. Do not unload/reload the live Wi-Fi driver.
+
+
+### Additional one-time firmware station-info diagnostic
+- Patch 0001 now uses bphy_info_once() on the first successful station-rate query to log the returned STA_INFO version and length.
+- When the returned structure is version 7 and long enough to contain both fields, the log also includes raw tx_rspec and rx_rspec values. Otherwise it explicitly reports that the v7 ratespec fields are unavailable.
+- This is needed because the stock firmware is dated 2015 and it is not yet confirmed whether its station-info response actually reaches version 7. The log avoids guessing and does not print MAC addresses or network identifiers.
+- The parser still checks the version and individual field boundary before reading either ratespec. The diagnostic log checks the end boundary of both fields before printing them.
+- Patch 0001 now has 163 added lines and 4 replaced lines. Its four hunks were rechecked against the exact CachyOS source content after this edit; all hunk contexts and declared line counts match.
+- This remains source-context verification only. The actual git apply --check and kernel module build are still pending on the user's machine.
