@@ -16,7 +16,8 @@ Also log HT capability and operation IEs from the association
 request/response. This is diagnostic only and does not change association,
 rate control, or firmware state.
 
-The ratespec field definitions follow Broadcom's wlioctl_defs.h:
+The ratespec field definitions follow Broadcom's wlioctl_defs.h and the
+ratespec.h implementation used by Apple Linux ports:
 WL_RSPEC_ENCODING_MASK, WL_RSPEC_BW_MASK, WL_RSPEC_SGI, and the
 HT/VHT MCS/NSS fields.
 
@@ -40,7 +41,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drive
 +#define BRCMF_RSPEC_BW_80MHZ		0x00030000
 +#define BRCMF_RSPEC_BW_160MHZ		0x00040000
 +#define BRCMF_RSPEC_SGI			0x00800000
-+#define BRCMF_RSPEC_ENCODING_MASK	0x03000000
++#define BRCMF_RSPEC_ENCODING_MASK	0x07000000
 +#define BRCMF_RSPEC_ENCODE_HT		0x01000000
 +#define BRCMF_RSPEC_ENCODE_VHT		0x02000000
 +
