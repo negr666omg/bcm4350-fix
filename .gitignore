@@ -1,5 +1,4 @@
-# AirPortBrcmNIC at repository root is intentionally tracked as a user-supplied static-analysis reference.
-# Ignore nested working copies and extracted Apple offload firmware/dumps.
-**/AirPortBrcmNIC
+# AirPortBrcmNIC is intentionally tracked as a user-supplied static-analysis reference.
+# Extracted Apple offload firmware payloads/dumps are not tracked.
 Apple_BCM4350_7.77.0.0_dlarray.bin
 Apple_BCM4350_CLM_reference_dump.zip
