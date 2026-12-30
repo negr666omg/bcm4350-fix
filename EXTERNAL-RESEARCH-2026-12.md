@@ -194,3 +194,44 @@ An Arch user on MacBookPro14,1 reported the same firmware version (7.35.180.133)
 3. Collect the firmware's retry and packet counters under a short, controlled transfer, and correlate them with signal, channel width and actual application throughput.
 4. Only then decide whether the limiting factor is legacy-rate negotiation, HT MCS/NSS selection, 20 MHz width, interference/airtime, firmware rate control, or a transmit-power/calibration issue.
 5. Keep firmware, NVRAM and router settings unchanged during this measurement phase. No replacement firmware or driver has been validated for this exact board.
+
+
+## 11. Additional source and community research — BCM4350 performance and firmware status (2026-12-30)
+
+### Driver choice and original support history
+
+- Linux Wireless lists PCI ID `14e4:43a3` as BCM4350 PCIe supported by `brcmfmac`; its table does not assign this PCIe part to `brcmsmac`: https://wireless.docs.kernel.org/en/latest/en/users/drivers/brcm80211.html
+- The original mainline BCM4350 rev-5 firmware addition is commit `e92017c4d520c36b20f1e51cc894a5c31c6f526f`, authored by Arend van Spriel on 2015-12-15. It records that the driver support patch had been applied and adds the firmware image: https://git.ti.com/cgit/processor-firmware/ti-linux-firmware/commit/?id=e92017c4d520c36b20f1e51cc894a5c31c6f526f
+- OpenBSD's independent `bwfm(4)` FullMAC driver lists BCM4350 as 2.4/5 GHz 802.11ac, 2x2, PCI. This is a useful independent protocol/firmware reference, not a Linux replacement module: https://man.openbsd.org/bwfm
+- The generic ArchWiki note that some Broadcom cards with speeds around 1 Mbit/s can improve with `broadcom-wl` is not a safe match for PCI ID `14e4:43a3`. A 2026 Omarchy report documents the legacy `broadcom-wl-dkms` module failing on this exact BCM4350 PCI ID; removing it and restoring `brcmfmac` restored networking: https://github.com/omacom/omarchy/issues/8810
+- No production-ready alternative Linux driver for this A1708 PCIe BCM4350 was found. Do not switch to `brcmsmac` or `wl`; continue with upstream `brcmfmac`.
+
+### Same-model performance reports
+
+- Linux Mint forum, 2025-01-31: MacBookPro14,1 with `14e4:43a3` and `brcmfmac` reported roughly 20 Mbps where the owner expected 450–500 Mbps. No confirmed fix was provided: https://forums.linuxmint.com/viewtopic.php?t=439317
+- Fedora Discussion, 2025-02-24: the same MacBookPro14,1 could not see a 5 GHz phone hotspot, worked on 2.4 GHz but was slow; the report showed the same 2015 firmware path and missing board-specific binary/optional CLM/TXCAP requests: https://discussion.fedoraproject.org/t/macbook-pro-14-1-5ghz-wi-fi-broken/145887
+- A 2021 AskUbuntu report on a different MacBook using the same `14e4:43a3 rev 05` describes substantially lower 5 GHz transfer rate on Linux than macOS: https://askubuntu.com/questions/1329378/ubuntu-20-04-macbook-12-bcm4350-14e4-43a3-rev-05-slow-wifi-5ghz
+- Counterexample: a 2025 same-model report with the same firmware version and missing optional files measured about 270/90 Mbps application throughput on 5 GHz, with link rates around 150–162 Mbps. Conditions and hardware/AP differ, but this shows that missing CLM/TXCAP alone is not sufficient to explain single-digit 2.4 GHz throughput: https://www.reddit.com/r/linux_on_mac/comments/1nd9zay/broadcom_bcm4350_on_macbookpro141_missing/
+- These reports show that performance/regulatory symptoms recur on this Mac model, but do not identify a universal software fix. They are uncontrolled measurements and must not be used as benchmarks for this user's 2.4 GHz-only AP.
+
+### Firmware age and optional blobs
+
+- The rev-5 BCM4350 firmware entered the Linux firmware tree in December 2015. The current checked `brcmfmac4350c2-pcie.bin` remains version `7.35.180.133`; the blob SHA-256 prefix recorded in a December 25, 2026 linux-firmware security discussion is `423c2373faf4`, matching the previously documented image: https://lore-kernel.gnuweeb.org/all/179818036796.811984.17896887359734203029%40subjective.work/
+- That December 25, 2026 message reports that the BCM4350C2 Linux firmware blob still appears affected by CVE-2017-9417. The report describes a possible malformed-WMM-element memory overwrite in firmware; it is a mailing-list research report, not a reproduction on this laptop or proof of active exploitation. Treat it as a firmware security concern, not a throughput explanation. Do not try to trigger or reproduce it.
+- CLM is primarily regulatory/channel-management data; TXCAP carries transmit-capability information. The user's current router is 2.4 GHz-only, so absent 5 GHz channels/CLM may explain a separate 5 GHz visibility/regulatory issue but do not by themselves prove a cap on current 2.4 GHz PHY throughput.
+- No newer, board-verified Linux-format BCM4350C2 main firmware or matching CLM/TXCAP set was found in the checked sources. Do not substitute firmware for another Broadcom chip or an Apple offload array.
+
+### NVRAM provenance and model-specific filename correction
+
+- The public `vrilutza/MacBookPro14.1` repository includes the same 5155-byte NVRAM content as the user's recorded file and creates the C2-prefixed model-specific symlink: https://github.com/vrilutza/MacBookPro14.1
+- The user's existing mega-dump already records `brcmfmac4350c2-pcie.Apple Inc.-MacBookPro14,1.txt` as a symlink to `brcmfmac4350-pcie.Apple Inc.-MacBookPro14,1.txt`. Therefore the C2 alias is already present; do not recreate or claim it is missing.
+- The community repository describes its NVRAM as macOS-extracted and says it is tuned for `boardid=0x170`, but its README references a source filename containing `C-4355` / `hawaii`. Treat it as plausible board-specific calibration, not factory-proven calibration for this physical BCM4350/5 adapter. Do not alter the user's calibration based on that repository.
+- Upstream brcmfmac constructs board-specific firmware request names from board-type metadata; the firmware loader tries those model-specific names and can fall back to the canonical filename. The missing Apple-specific `.bin` request is not proof the main firmware failed when the canonical `brcmfmac4350c2-pcie.bin` loaded successfully. See upstream `pcie.c`, `firmware.c` and Asahi's explanation of Apple ACPI `module-instance`: https://github.com/torvalds/linux/blob/master/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c ; https://github.com/torvalds/linux/blob/master/drivers/net/wireless/broadcom/brcm80211/brcmfmac/firmware.c ; https://lore-kernel.gnuweeb.org/linux-wireless/61e21977-656c-86b1-9005-a9c792fa824b%40marcan.st/
+
+### Consequences for the investigation
+
+1. Stop looking for a different Linux driver; the correct driver is `brcmfmac`.
+2. Don't change firmware or NVRAM based solely on the missing optional blobs or an unverified community file.
+3. Because this router is 2.4 GHz-only, prioritize actual 2.4 GHz STA_INFO v7 PHY rate, MCS/NSS, bandwidth/GI, retries and packet failures under a controlled transfer.
+4. Keep 5 GHz regulatory/CLM investigation as a separate task, not an explanation for current 2.4 GHz application speed.
+5. The previous `iw` 6/18–24 Mbps display is not conclusive until `tx_rspec` and `rx_rspec` are decoded; the v7 structure exposes both fields and retry counters in the upstream `fwil_types.h`: https://github.com/torvalds/linux/blob/master/drivers/net/wireless/broadcom/brcm80211/brcmfmac/fwil_types.h

@@ -604,3 +604,15 @@ A later note above said the local working directories had been deleted by the us
 - `CONFIG_RANDSTRUCT_NONE=y` was observed; missing RANDSTRUCT seed/hash files are expected with randomization disabled and do not explain this error.
 - The new build path now fingerprints the package-owned stock module section size, proves that an unpatched source build reproduces stock core srcversion and section size, and requires the patched module to keep the same section size. The installer independently compares candidate and stock module sizes before installing.
 - Until a new ABI snapshot and CI baseline pass, do not build/install another candidate. The existing failed artifact is format 1 and must remain retired.
+
+
+## 2026-12-30 — broader driver/firmware and same-model throughput research
+
+- The correct Linux binding remains `brcmfmac` for PCI ID `14e4:43a3`; Linux Wireless does not list `brcmsmac` for this PCIe part. OpenBSD `bwfm(4)` independently supports BCM4350 2x2/11ac PCI and is a reference implementation, not a Linux driver.
+- Legacy `broadcom-wl` is not a supported alternative for this exact device; a 2026 same-PCI-ID Omarchy report describes it failing to initialize and restoring Wi-Fi after removal. Do not install it for this investigation.
+- Several MacBookPro14,1 / BCM4350 users independently report unexpectedly low Linux rates, but the reports are uncontrolled. Another same-model 2025 report achieved 270/90 Mbps on 5 GHz despite missing optional CLM/TXCAP and using firmware 7.35.180.133; therefore those missing assets are not a proven direct cause of low 2.4 GHz throughput.
+- The user already has the C2-prefixed model-specific NVRAM symlink. This was present in the original mega-dump and confirmed by the upstream path model; do not treat it as a missing-file bug.
+- The same NVRAM exists in a community MacBookPro14,1 repository, but its README refers to an Apple source filename containing C-4355/Hawaii. Keep provenance caveated; do not alter factory calibration.
+- The main BCM4350 rev-5 image was introduced in 2015 and still appears unchanged as firmware 7.35.180.133 in the checked 2026 linux-firmware snapshot. A 2026-12-25 linux-firmware list message raises a CVE-2017-9417 concern for this blob; it is security context, not a throughput explanation.
+- Since the user's AP is 2.4 GHz-only, absent CLM and disabled 5 GHz channels are not the leading explanation for current traffic speed.
+- The actionable next measurement is valid STA_INFO v7 `tx_rspec`/`rx_rspec`, MCS/NSS/bandwidth/GI and retry/failure deltas during a controlled transfer. No rate forcing, NVRAM edits, firmware substitutions or router changes are justified yet.

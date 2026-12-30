@@ -37,6 +37,15 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed base-devel bc bison cpio flex git kmod libelf openssl pahole perl python rsync tar zstd clang llvm lld
 
+      - name: Test ELF struct-size parser
+        run: |
+          set -euo pipefail
+          printf 'int test_module_struct __attribute__((section(".gnu.linkonce.this_module"))) = 0;\n' |
+            clang -x c -c -o "$RUNNER_TEMP/module-struct-size-test.o" -
+          SIZE="$(scripts/module-struct-size.sh "$RUNNER_TEMP/module-struct-size-test.o")"
+          [[ "$SIZE" == "4" ]]
+          echo "ELF section parser self-test passed: $SIZE bytes"
+
       - name: Find latest one-time kernel ABI snapshot
         id: abi
         run: |

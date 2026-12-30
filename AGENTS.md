@@ -120,3 +120,13 @@ These results validate the CI workflows, **not** a runtime fix or an installable
 - The current workflow must compile the unpatched CachyOS source first and match stock core `srcversion`, `vermagic`, WCC `srcversion`, and `.gnu.linkonce.this_module` size. After patches, the same struct-section size must still match.
 - The ABI publisher captures only stock module fingerprints and temporary decompression output; it must not publish the module binary. The installer repeats the stock/candidate size check before writing an override.
 - A successful CI job still does not prove runtime stability or improved throughput. Keep the stock driver active until the new gates pass and use the guarded installer/rollback only.
+
+
+## BCM4350 driver/performance research updates (2026-12-30)
+
+- Keep `brcmfmac` as the only supported Linux driver path for PCI ID `14e4:43a3`. OpenBSD `bwfm` is a reference only; do not install `brcmsmac` or legacy `broadcom-wl` on this device.
+- The user's C2 model-specific NVRAM symlink already exists in the mega-dump. Do not duplicate it or claim it is missing.
+- Missing optional CLM/TXCAP is not a proven cause of 2.4 GHz throughput on the user's 2.4 GHz-only AP.
+- Never change NVRAM calibration or substitute a different chip's firmware without board-specific evidence.
+- The actual next throughput data must include STA_INFO v7 TX/RX ratespec, MCS/NSS, bandwidth/GI and retry/failure counter deltas.
+- The ELF section-size helper must parse GNU readelf's wide section-table columns correctly and pass its CI synthetic-object self-test before publishing a new ABI snapshot.

@@ -101,3 +101,8 @@ See DRIVER-TESTING.md for the one-time ABI-only capture, reusable GitHub build, 
 The installed `brcmfmac4350c2-pcie.bin` (reported firmware version 7.35.180.133) is the only main firmware payload verified for this laptop. No replacement CLM/TXCAP or newer board-matched main firmware has been proven for MacBookPro14,1. Do not copy iPad BCM4350C2 or BCM4355/Hawaii calibration/firmware assets onto this board without exact board provenance and a controlled rollback plan.
 
 The Apple `AirPortBrcmNIC` binary retained in this repository is a host-side macOS kext, not Linux firmware. Its 7.77 `4350pci-bmac` offload image is not the Linux main firmware; a previous substitution crashed the driver and must not be repeated.
+
+
+## Research notes — December 30, 2026
+
+No verified alternative Linux driver was found for BCM4350 PCIe `14e4:43a3`; use upstream `brcmfmac`. The C2 model-specific NVRAM symlink already exists on the target system. Missing CLM/TXCAP does not currently explain the 2.4 GHz throughput symptom. See [EXTERNAL-RESEARCH-2026-12.md](EXTERNAL-RESEARCH-2026-12.md) and [RESEARCH.md](RESEARCH.md) for cited community reports, firmware provenance, security notes and the next required STA_INFO v7 rate/retry measurements.

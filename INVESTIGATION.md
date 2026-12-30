@@ -789,3 +789,13 @@ No Wi-Fi settings, firmware, kernel modules or router configuration were changed
 - Stock `brcmfmac` is restored and active after rollback/reboot. No current test module is installed.
 - The stock package's actual `.gnu.linkonce.this_module` size has not yet been measured in this investigation. The updated ABI-only publisher will collect it and the CI unpatched-baseline compile will show whether the checked source/config reproduces the laptop's stock module.
 - The driver patch set is still diagnostic/reporting-only. It does not force HT40/MCS and has not demonstrated a throughput improvement.
+
+
+## 21. Follow-up driver and performance research (2026-12-30)
+
+- Confirmed again that Linux `brcmfmac` is the supported PCIe driver for `14e4:43a3`; OpenBSD `bwfm(4)` supports BCM4350 independently but is not a Linux module. `brcmsmac` and legacy `wl` are not viable substitutes for this adapter.
+- Found same-model community reports of slow Linux Wi-Fi on MacBookPro14,1, plus one counterexample with 270/90 Mbps on 5 GHz despite missing CLM/TXCAP. This confirms recurring reports, not a shared proven root cause.
+- The original C2 NVRAM symlink was already recorded in the user's hardware mega-dump. No change to firmware paths or NVRAM was made.
+- The currently installed main blob is old firmware 7.35.180.133; no newer board-proven Linux-format image or matching optional blob set was found. A December 25, 2026 mailing-list security report raises a CVE-2017-9417 concern for the current firmware hash; it is treated as an unverified research/security concern, not as the throughput cause.
+- The user AP is 2.4 GHz-only; missing CLM/disabled 5 GHz channels should be tracked separately from the active 2.4 GHz throughput issue.
+- Next evidence required remains actual STA_INFO v7 TX/RX ratespec, MCS/NSS/bandwidth/GI and retry/failure counters under controlled traffic. Do not force rates or rewrite NVRAM before these readings.
