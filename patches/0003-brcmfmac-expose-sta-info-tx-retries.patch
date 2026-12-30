@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bcm4350-fix research <noreply@example.invalid>
+Date: Wed, 30 Dec 2026 10:00:00 +0100
+Subject: [PATCH] brcmfmac: expose STA_INFO TX retry counters to cfg80211
+
+The firmware sta_info structure carries separate retry counters for
+host-requested and firmware-generated unicast frames. Export their sum
+through station_info.tx_retries so "iw station dump" can report the
+retry count instead of leaving it unavailable.
+
+Check both the reported structure version and length before reading
+the fields. Keep the existing tx_failures mapping unchanged.
+
+This is diagnostic only; it does not change firmware rate control,
+queues, power limits, or packet transmission.
+
+---
+ drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+@@ -3235,6 +3235,16 @@ brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+ 	if (sta_flags & BRCMF_STA_SCBSTATS) {
+ 		sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_FAILED);
+ 		sinfo->tx_failed = le32_to_cpu(sta_info_le.tx_failures);
++		if (le16_to_cpu(sta_info_le.ver) >= 4 &&
++		    le16_to_cpu(sta_info_le.len) >=
++		    offsetof(struct brcmf_sta_info_le, tx_pkts_fw_retries) +
++		    sizeof(sta_info_le.tx_pkts_fw_retries)) {
++			u64 retries = le32_to_cpu(sta_info_le.tx_pkts_retries);
++
++			retries += le32_to_cpu(sta_info_le.tx_pkts_fw_retries);
++			sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_RETRIES);
++			sinfo->tx_retries = min_t(u64, retries, U32_MAX);
++		}
+ 		sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_PACKETS);
+ 		sinfo->tx_packets = le32_to_cpu(sta_info_le.tx_pkts);
+-- 
+2.52.0
