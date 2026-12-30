@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bcm4350-fix research <noreply@example.invalid>
+Date: Tue, 29 Dec 2026 14:00:00 +0100
+Subject: [PATCH 2/2] brcmfmac: log BCM4350 PCIe firmware assets
+
+Report the exact firmware/NVRAM/CLM/TXCAP payload sizes and reset vector
+for BCM4350 during driver setup. Also include the selected board and
+antenna identifiers and whether OTP parsing succeeded.
+
+This does not change firmware selection or download behaviour. It makes
+the actual assets chosen by the existing firmware request path visible
+in the kernel log, which is needed before attempting an Apple-specific
+firmware-selection change.
+
+---
+ drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
+@@ -2175,6 +2175,19 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
+ 	 */
+ 	brcmf_pcie_adjust_ramsize(devinfo, (u8 *)fw->data, fw->size);
+ 
++	if (devinfo->ci->chip == BRCM_CC_4350_CHIP_ID)
++		brcmf_info("BCM4350 assets: fw=%s size=%zu reset=%#x "
++			   "TCM=%#x+%#x NVRAM=%u CLM=%zu TXCAP=%zu "
++			   "board=%s antenna=%s OTP=%u\n",
++			   devinfo->fw_name, fw->size,
++			   get_unaligned_le32(fw->data),
++			   devinfo->ci->rambase, devinfo->ci->ramsize,
++			   nvram_len,
++			   devinfo->clm_fw ? devinfo->clm_fw->size : 0,
++			   devinfo->txcap_fw ? devinfo->txcap_fw->size : 0,
++			   devinfo->settings->board_type ?
++				devinfo->settings->board_type : "unknown",
++			   devinfo->settings->antenna_sku ?
++				devinfo->settings->antenna_sku : "unknown",
++			   devinfo->otp.valid);
++
+ 	ret = brcmf_pcie_download_fw_nvram(devinfo, fw, nvram, nvram_len);
+ 	if (ret)
+ 		goto fail;
+-- 
+2.52.0
