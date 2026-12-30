@@ -1,5 +1,5 @@
-# Proprietary Apple kext and extracted offload firmware; never commit these.
-AirPortBrcmNIC
+# AirPortBrcmNIC at repository root is intentionally tracked as a user-supplied static-analysis reference.
+# Ignore nested working copies and extracted Apple offload firmware/dumps.
 **/AirPortBrcmNIC
 Apple_BCM4350_7.77.0.0_dlarray.bin
 Apple_BCM4350_CLM_reference_dump.zip
