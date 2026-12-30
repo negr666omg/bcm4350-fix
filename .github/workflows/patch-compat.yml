@@ -1,0 +1,65 @@
+name: Patch compatibility
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apply-check:
+    name: Apply check — ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: CachyOS 7.4.0-5 source
+            repository: https://github.com/CachyOS/linux.git
+            ref: cachyos-7.4.0-5
+          - label: Linux 7.4 mainline
+            repository: https://github.com/torvalds/linux.git
+            ref: v7.4
+          - label: Linux 7.3.11 stable
+            repository: https://github.com/gregkh/linux.git
+            ref: v7.3.11
+          - label: Linux 6.18.71 LTS
+            repository: https://github.com/gregkh/linux.git
+            ref: v6.18.71
+          - label: Linux 6.12.123 LTS
+            repository: https://github.com/gregkh/linux.git
+            ref: v6.12.123
+          - label: Linux 6.6.166 LTS
+            repository: https://github.com/gregkh/linux.git
+            ref: v6.6.166
+          - label: Linux 6.1.196 LTS
+            repository: https://github.com/gregkh/linux.git
+            ref: v6.1.196
+
+    steps:
+      - name: Check out BCM4350 patch repository
+        uses: actions/checkout@v4
+
+      - name: Fetch only brcmfmac source files
+        env:
+          KERNEL_REPOSITORY: ${{ matrix.repository }}
+          KERNEL_REF: ${{ matrix.ref }}
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --no-checkout --depth=1 \
+            --branch "$KERNEL_REF" --single-branch \
+            "$KERNEL_REPOSITORY" linux
+          git -C linux sparse-checkout init --cone
+          git -C linux sparse-checkout set \
+            drivers/net/wireless/broadcom/brcm80211/brcmfmac
+          git -C linux checkout "$KERNEL_REF"
+
+      - name: Verify both patches apply cleanly
+        run: |
+          set -euo pipefail
+          git -C linux apply --check \
+            "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
+          git -C linux apply --check \
+            "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
