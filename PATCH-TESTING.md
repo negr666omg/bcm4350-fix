@@ -39,7 +39,7 @@ Use the headers/build tree for the currently running kernel. This CachyOS kernel
 
     test -f "$KDIR/Makefile"
     test -f "$KDIR/Module.symvers"
-    grep -E '^CONFIG_BRCM(FMAC|DBG|TRACING)=' "$KDIR/.config"
+    grep -E '^CONFIG_BRCM(FMAC|DBG)=|^CONFIG_BRCM_TRACING=' "$KDIR/.config"
     make -C "$KDIR" M="$MODDIR" clean
     make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG modules
 
