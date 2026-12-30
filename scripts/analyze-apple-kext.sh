@@ -23,7 +23,7 @@ llvm-objdump --macho --private-headers "$KEXT" |
 echo
 
 echo '=== RELEVANT SYMBOLS ==='
-llvm-nm --macho --defined-only "$KEXT" > /tmp/AirPortBrcmNIC.symbols
+llvm-objdump --macho --syms "$KEXT" > /tmp/AirPortBrcmNIC.symbols
 grep -Ei '(_wlc_ol_|_wlc_bmac_.*(channel|chanspec|phy)|_wlc_phy_.*(channel|chanspec|init|reg|radio)|_wlc_ratesel|_wlc_rate|_dlarray_4350pci|_dlimag(e|en).*4350)' /tmp/AirPortBrcmNIC.symbols || true
 echo
 
