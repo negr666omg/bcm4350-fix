@@ -4,9 +4,10 @@ Upstream-oriented Linux brcmfmac fixes and reverse-engineering research for the 
 
 ## Current status
 
-The branch dev/bcm4350-investigation carries two diagnostic Linux kernel patches for the existing in-tree brcmfmac driver. The goal is distro-independent upstream code, not a CachyOS-only fork or a separate replacement driver:
-1. Correctly report HT/VHT PHY rates from Broadcom STA_INFO v7 ratespec fields, and log the negotiated HT IEs and station-info version.
-2. Log the BCM4350 firmware/NVRAM/CLM/TXCAP assets selected by the PCIe driver.
+The branch dev/bcm4350-investigation contains two diagnostic patches plus a separate clean upstream candidate for the existing in-tree brcmfmac driver. The goal is distro-independent kernel source changes, not a CachyOS-only fork or a separate replacement driver:
+1. `patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch` — functional HT/VHT rate reporting fix without debug logging.
+2. `patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch` — experimental diagnostics for ratespec values and association HT IEs.
+3. `patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch` — BCM4350 firmware/NVRAM/CLM/TXCAP asset logging.
 
 Both patches compiled and linked successfully as an external brcmfmac module using the CachyOS 7.4.0-6 build tree, LLVM=1, LLVM_IAS=1 and KCFLAGS=-DDEBUG. MODPOST and BTF completed; vermagic is 7.4.0-6-cachyos. The module has not been installed or runtime-tested. A GitHub Actions matrix now checks patch application against supported upstream stable/mainline source snapshots. See UNIVERSAL_LINUX.md and PATCH-TESTING.md.
 
@@ -17,7 +18,8 @@ Both patches compiled and linked successfully as an external brcmfmac module usi
 - PATCH-TESTING.md — source-copy, patch-check, and reproducible local build procedure.
 - UNIVERSAL_LINUX.md — cross-distro integration model, kernel compatibility scope, and OpenBCM research boundary.
 - .github/workflows/patch-compat.yml — patch-apply checks for multiple upstream Linux LTS/mainline versions.
-- patches/ — unified diffs against the in-tree Linux brcmfmac driver; CachyOS is the first fully compiled test environment.
+- patches/upstream/ — clean, upstream-oriented functional patch candidates.
+- patches/ — diagnostic patches used for the initial local build; they are not required for the clean functional candidate.
 
 ## Important firmware warning
 
