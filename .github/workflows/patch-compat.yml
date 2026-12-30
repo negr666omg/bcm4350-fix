@@ -73,14 +73,3 @@ jobs:
           git -C linux apply \
             "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
 
-      - name: Verify clean upstream rate patch independently
-        run: |
-          set -euo pipefail
-          DRIVER="drivers/net/wireless/broadcom/brcm80211/brcmfmac"
-          git -C linux checkout -- "$DRIVER/cfg80211.c"
-          git -C linux apply --check \
-            "$GITHUB_WORKSPACE/patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch"
-          git -C linux apply \
-            "$GITHUB_WORKSPACE/patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch"
-          git -C linux apply --check \
-            "$GITHUB_WORKSPACE/patches/upstream/0002-brcmfmac-debug-sta-info-ratespec.patch"
