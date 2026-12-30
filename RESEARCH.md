@@ -18,7 +18,7 @@ Constraints and preferences:
 - Do not spend time on TUN, proxy bypass, policy routing, or VPN routing. The user explicitly asked to keep those out of this Wi-Fi investigation.
 - Do not suggest repeatedly disconnecting/reconnecting NetworkManager, unloading/reloading brcmfmac, or testing unverified firmware. A previous reconnect attempt left Wi-Fi down until reboot.
 - Do not retry the extracted Apple 7.77 firmware image as a raw brcmfmac firmware file; that test crashed the driver.
-- Do not publish Apple proprietary firmware or kext binaries in this public repository. Store versions, hashes, extraction notes, and reproducible analysis instead.
+- The user has deliberately added the Apple AirPortBrcmNIC kext at the repository root as a static-analysis input. Preserve that file; do not delete or overwrite it. It is a host-driver binary, not a Linux firmware blob. Do not treat extracted Apple offload payloads as drop-in brcmfmac firmware.
 - Keep commands safe and reversible. Make backups before changing firmware or driver files.
 - Distinguish an instantaneous rate shown by iw from the maximum negotiated/advertised PHY capability.
 
@@ -210,7 +210,7 @@ The _clm_data symbol appears to reference a table of pointers/structures inside 
 - The driver crashed during load.
 - The test override was removed and stock firmware restored.
 - Never repeat this raw-image substitution. The Mach-O array may be an Apple-specific wrapper/container or may require a loader protocol not implemented by brcmfmac. It is not established as a drop-in Linux firmware binary.
-- The kext executable itself and Apple firmware binaries are proprietary; do not commit them to this public repository.
+- The kext executable is proprietary but is deliberately retained in this investigation repository at the user's request as a reference input. The extracted 7.77 offload payload remains unsuitable as the Linux main firmware; do not repackage it as a brcmfmac image.
 
 Local filenames previously reported by the user:
 - ~/bcm4350-macos/AirPortBrcmNIC
@@ -432,3 +432,37 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 ### Updated build command
 - PATCH-TESTING.md now checks CONFIG_BRCMDBG and CONFIG_BRCM_TRACING, cleans the disposable external-module build directory, and runs: make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG modules.
 - The complete module link and modpost have still not succeeded; no module has been installed or loaded. The next gate is to run the corrected command and record the full output.
+
+
+## 2026-12-29 — successful external module build and developer-source review
+
+### User-side build result
+- The user rebuilt the clean test copy with: make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG modules.
+- All brcmfmac objects compiled, including cfg80211.o, pcie.o, debug.o and tracepoint.o. The brcmfmac aggregate linked, the WCC/CYW/BCA companion modules compiled and linked, MODPOST completed, and BTF steps completed.
+- modinfo reported the expected test-tree filename, srcversion 45A29DEC3CEC7FFD0EF1854 and vermagic 7.4.0-6-cachyos SMP preempt mod_unload. The reported grep output contained no signer field; signature state must be checked separately if module installation is later considered.
+- This confirms an external-module compile/link against the currently installed kernel build tree. It does not confirm module loading, firmware operation, or runtime behaviour. The module has not been installed or loaded.
+
+### Apple kext handling
+- The user clarified that AirPortBrcmNIC is deliberately included as an analysis input for future Apple-driver reverse engineering. Preserve the root file; do not delete it. Its role is static analysis and behavioural comparison, not direct replacement of Linux brcmfmac firmware.
+
+### Current maintainer and original BCM4350 support
+- The current torvalds/linux MAINTAINERS entry for BROADCOM BRCM80211 lists Arend van Spriel as maintainer, status Supported, and directs issues to linux-wireless@vger.kernel.org, brcm80211@lists.linux.dev, and the Broadcom brcm80211 developer list.
+- The original upstream BCM4350 PCIe support patch was authored by Hante Meuleman in September 2015. It was reviewed by Arend van Spriel, Franky Lin, and Pieter-Paul Giesberts; Arend and Kalle Valo signed it off. This is useful historical provenance, not evidence that those original developers remain the active day-to-day maintainers.
+- The Linux Wireless maintainer guide assigns Johannes Berg to cfg80211/mac80211 and Kalle Valo to wireless drivers at the subsystem level; the driver-specific MAINTAINERS entry still names Arend.
+
+### Useful developer references and recent work
+- Linux Wireless Broadcom brcm80211 page: https://wireless.docs.kernel.org/en/latest/en/users/drivers/brcm80211.html. It describes brcmfmac as FullMAC, explains the PCIe msgbuf versus SDIO/USB BCDC protocol split, notes request_firmware() and tracepoint support, and points to the brcm80211-trace-cmd Python plugins. The linked GitHub repository was inaccessible during this review; do not assume the old plugin link is still available.
+- Linux Wireless developer process: https://wireless.docs.kernel.org/en/latest/en/developers/process.html; Git guide: https://wireless.docs.kernel.org/en/latest/en/developers/documentation/git-guide.html; patch submission guide: https://wireless.docs.kernel.org/en/latest/en/developers/documentation/submittingpatches.html.
+- In the checked 7.4.0-5 source, brcmfmac/tracepoint.h declares TRACE_SYSTEM brcmfmac and events brcmf_err, brcmf_dbg, brcmf_hexdump, brcmf_bcdchdr and brcmf_sdpcm_hdr. This driver has tracepoint support; a limited trace-cmd capture of brcmf_err/brcmf_dbg is a possible non-invasive diagnostic avenue. Avoid broad hexdump tracing unless the data content is understood.
+- The older Linux Wireless page's FullMAC TODO list still says debugfs support is to be added, but the current source already contains debug.c and debugfs helpers. Treat that TODO text as historical/stale, not as the state of current code.
+- A November 2026 upstream Apple-board quirk disables ARP/ND offload for Apple BCM4355 and BCM4364 because of throughput collapse. It deliberately does not include BCM4350; this is a useful methodology precedent for correlating macOS behaviour with chip/board identity, but not a patch to port blindly to this device.
+- A September 2026 upstream change added BCM4350 to the ISO3166 country-code fallback list. This was already included in the researched CachyOS source and must not be duplicated.
+
+### Practical code-reading map
+- pcie.c: PCIe startup, chip/board setup and firmware/NVRAM/CLM/TXCAP acquisition.
+- firmware.c and firmware.h: firmware request/naming and optional asset handling.
+- fwil.c / fwil.h: firmware iovar/ioctl interface; useful starting point for identifying read-only status queries.
+- cfg80211.c: association, cfg80211 reporting, station information and exported rates.
+- tracepoint.h / tracepoint.c plus debug.h / debug.c: driver tracing and diagnostics.
+- core.c: runtime feature setup including ARP/ND offloads.
+- Keep new diagnostics read-only and avoid disconnect/reconnect, module reload, or unverified firmware substitution until a specific hypothesis is backed by collected evidence.
