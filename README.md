@@ -17,6 +17,8 @@ Both patches compiled and linked successfully as an external brcmfmac module usi
 - APPLE-FIRMWARE-ANALYSIS.md — analysis of the Apple Monterey AirPortBrcmNIC kext and BCM4350 offload firmware.
 - APPLE-KEXT-STATIC-ANALYSIS.md — automated symbol/disassembly findings from the retained Apple kext.
 - PATCH-TESTING.md — source-copy, patch-check, and reproducible local build procedure.
+- EXTERNAL-RESEARCH-2026-12.md — expanded GitHub/upstream/OpenBSD/FreeBSD research and project applicability.
+- CLEAN-START.md — clean checkout, read-only inventory, fresh source worktree and safe build-only test procedure.
 - UNIVERSAL_LINUX.md — cross-distro integration model, kernel compatibility scope, and OpenBCM research boundary.
 - .github/workflows/patch-compat.yml — patch-apply checks for multiple upstream Linux LTS/mainline versions.
 - patches/upstream/ — clean, upstream-oriented functional patch candidates.
