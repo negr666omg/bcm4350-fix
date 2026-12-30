@@ -2,3 +2,22 @@
 # Extracted Apple offload firmware payloads/dumps are not tracked.
 Apple_BCM4350_7.77.0.0_dlarray.bin
 Apple_BCM4350_CLM_reference_dump.zip
+
+
+# Local CachyOS source checkout/extraction — never commit the kernel tree.
+/cachyos-7.4.0-5/
+
+# Generated local diagnostic reports and build workspaces.
+# megadump.sh force-adds only the sanitized archive it just created.
+/reports/
+/.work/
+
+# Kbuild output generated in the local source tree.
+**/*.o
+**/*.ko
+**/*.mod
+**/*.mod.c
+**/*.cmd
+**/Module.symvers
+**/modules.order
+**/.tmp_versions/
