@@ -400,3 +400,22 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 - Patch 0002 now logs the firmware, NVRAM, CLM, and TXCAP base names as well as payload sizes, reset vector, TCM base/size, board type, antenna SKU, and OTP-valid state.
 - The base names plus board/antenna metadata allow the attempted board-specific firmware filename to be reconstructed; the firmware API does not expose the original on-disk path after loading.
 - This remains read-only logging and does not change firmware selection or radio operation.
+
+
+## 2026-12-29 — first user-side Clang module build
+
+### Apply and toolchain results
+- The user cloned branch dev/bcm4350-investigation, copied ~/Downloads/cachyos-7.4.0-5 to a disposable cachyos-7.4.0-5-bcm4350-test tree, and successfully ran git apply --check for both candidate patches followed by git apply for both. Both patches therefore apply cleanly to the supplied source copy.
+- The first external-module build used the default GCC 16.2.1 while the installed kernel build was produced by Clang 23.1.7. GCC rejected Clang-specific Kbuild flags (including -fms-anonymous-structs, -mllvm, and -fsplit-lto-unit). This was a toolchain-selection failure, not evidence of a source/patch defect.
+- Re-running the build with make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 modules selected LLVM and compiled the preceding brcmfmac objects, including cfg80211.o from patch 0001, before stopping while compiling pcie.o.
+
+### Confirmed patch 0002 compile defect and correction
+- The compile error is in the new diagnostic call in patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch, at the brcmf_pcie_setup() insertion near source line 2183: brcmf_info("BCM4350 assets: ...", ...).
+- In this CachyOS source, pcie.c defines a local brcmf_err(bus, fmt, ...) macro before including debug.h. With CONFIG_BRCM_TRACING enabled, debug.h aliases brcmf_info to brcmf_err; consequently the first argument must be a struct brcmf_bus *. The string literal was incorrectly passed in that position, producing Clang's char[120] versus struct brcmf_bus * diagnostic.
+- brcmf_pcie_setup(struct device *dev, ...) already obtains and initializes struct brcmf_bus *bus = dev_get_drvdata(dev); before this insertion. The correct minimal fix is therefore brcmf_info(bus, "BCM4350 assets: ...", ...). The same log call remains read-only and does not change firmware behaviour.
+- The repository patch was corrected by adding bus, as the first argument. PATCH-TESTING.md was also updated to use LLVM=1 LLVM_IAS=1, matching the installed Clang-built kernel. The README now records that patch 0001's object compiled, but the complete module build remains pending.
+
+### Current build status and next gate
+- Confirmed: both patches apply to the user's source tree; LLVM Kbuild successfully compiled cfg80211.o; the first failure in pcie.o was caused by the patch 0002 logging macro invocation.
+- Not yet confirmed: a complete brcmfmac.ko link, modpost success, vermagic compatibility, module signature status, or runtime behaviour. No module was installed or loaded as part of this test.
+- Next step: refresh the repository clone, recreate the disposable source copy from the original unpatched cachyos-7.4.0-5, apply both updated patches, and rerun the documented LLVM build. Do not install the module or unload/reload the live Wi-Fi driver. Record any subsequent compiler/modpost error verbatim before making further changes.
