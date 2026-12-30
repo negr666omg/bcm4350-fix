@@ -11,20 +11,20 @@ The diagnostic output is enabled with the existing brcmfmac debug mask;
 it does not change association, rate control, firmware, or PHY settings.
 
 ---
- drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c | 29 ++++++++++++++++++-----
- 1 file changed, 23 insertions(+), 6 deletions(-)
+ drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c | 34 ++++++++++++++++++++++++++--------
+ 1 file changed, 26 insertions(+), 8 deletions(-)
 
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
-@@ -3190,7 +3190,7 @@
+@@ -3190,5 +3190,5 @@
  #define BRCMF_RSPEC_BW_160MHZ	0x00040000
  #define BRCMF_RSPEC_SGI		0x00800000
 -#define BRCMF_RSPEC_ENCODING_MASK	0x07000000
 +#define BRCMF_RSPEC_ENCODING_MASK	0x03000000
  #define BRCMF_RSPEC_ENCODE_HT		0x01000000
  #define BRCMF_RSPEC_ENCODE_VHT		0x02000000
-@@ -3240,10 +3240,14 @@ brcmf_sta_info_get_rate(const struct brcmf_sta_info_le *sta_info, bool tx,
+@@ -3240,19 +3240,37 @@ brcmf_sta_info_get_rate(const struct brcmf_sta_info_le *sta_info, bool tx,
  	u32 rspec;
  
  	memset(rate, 0, sizeof(*rate));
