@@ -41,6 +41,16 @@ Read these files first:
 
 ## 2. Read-only system inventory
 
+For one-command collection, run the repository's read-only collector:
+
+```bash
+bash "$HOME/src/bcm4350-fix/scripts/collect-brcmfmac-diagnostics.sh"
+```
+
+It requests sudo only to read kernel logs and debugfs, redacts MAC addresses and SSID-bearing lines, and writes a private report under the user's home directory. It does not change module state, firmware, network state, or router settings. Send the resulting `bcm4350-diagnostics-*.txt` file for analysis.
+
+The manual commands below are optional fallback/reference; the collector already gathers the same core data.
+
 Run the following on the MacBook's Linux installation. This does not restart networking:
 
 ```bash
