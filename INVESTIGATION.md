@@ -554,3 +554,19 @@ At the time of this note, the run had started and was still queued/in progress; 
 ### What remains unproven
 
 There is still no measured throughput fix. The likely external constraint is a crowded 2.4 GHz band with overlapping nearby BSSs, but it is not established as the sole cause. The next useful evidence is one consolidated local diagnostic capture, especially negotiated HT IEs, decoded firmware TX/RX rates, retry count, PCIe link width/speed, msgbuf flow-ring state and current-boot DMA/IOMMU/AER errors. Only after these data are reviewed should any runtime module test be planned.
+
+
+### Final CI verification for the one-command workflow
+
+- Latest maintained patch-stack compatibility run: [52720906919](https://github.com/negr666omg/bcm4350-fix/actions/runs/52720906919) — all seven matrix jobs passed.
+- Latest CachyOS 7.4 compile run: [52720906736](https://github.com/negr666omg/bcm4350-fix/actions/runs/52720906736) — successful end-to-end CI job.
+- The CI build workflow now applies patch 0003 using the same `patch --dry-run -p7 -d "$MODDIR"` / `patch -p7 -d "$MODDIR"` method used by `scripts/build-local-brcmfmac.sh`; this exact path was exercised successfully before the module compile.
+- The helper scripts pass `bash -n` in CI.
+- Latest CI artifact: `brcmfmac-cachyos-7.4-build`, artifact ID `18228049213`, [download from run 52720906736](https://github.com/negr666omg/bcm4350-fix/actions/runs/52720906736#artifacts). It remains a smoke-test artifact only: missing full `Module.symvers` means MODPOST warnings are expected, and its vermagic does not match the user's running kernel. Do not install it.
+
+### Matching-model community reports (context only)
+
+- A Linux Mint forum thread from 2025 reports roughly 20 Mbps on another MacBookPro14,1 / BCM4350 (`14e4:43a3`) with Linux 6.8 and the same 2015 firmware `7.35.180.133`; the thread did not establish a driver or firmware fix. This suggests low throughput has been reported on this hardware, but does not identify a cause on this machine: https://forums.linuxmint.com/viewtopic.php?t=439317
+- A Fedora discussion from 2025 reports the same model/firmware and inability to see a 5 GHz hotspot; switching that hotspot to 2.4 GHz allowed a slow connection, while using 5 GHz channel 36 resolved that user's channel-availability case. That observation concerns regulatory/channel selection, not this user's 2.4-GHz-only AP or measured 2.4 GHz throughput: https://discussion.fedoraproject.org/t/macbook-pro-14-1-5ghz-wi-fi-broken/145887
+
+Neither report is a proven fix. Do not copy their router/channel settings to the user's AP.
