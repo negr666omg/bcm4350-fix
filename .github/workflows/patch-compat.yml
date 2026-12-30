@@ -65,3 +65,7 @@ jobs:
             "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
           git -C linux apply --check \
             "$GITHUB_WORKSPACE/patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch"
+          git -C linux apply \
+            "$GITHUB_WORKSPACE/patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch"
+          git -C linux apply --check \
+            "$GITHUB_WORKSPACE/patches/upstream/0002-brcmfmac-debug-sta-info-ratespec.patch"
