@@ -61,6 +61,10 @@ jobs:
           set -euo pipefail
           git -C linux apply --check \
             "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
+          git -C linux apply \
+            "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
+          git -C linux apply --check \
+            "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
           git -C linux apply --check \
             "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
           git -C linux apply --check \
