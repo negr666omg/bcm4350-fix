@@ -1,6 +1,6 @@
 # Patch test procedure
 
-Current diagnostic patches are on the branch dev/bcm4350-investigation. Both have been successfully applied and compiled into brcmfmac.ko against the installed 7.4.0-6-cachyos build tree. MODPOST and BTF completed and vermagic matches. Runtime testing has not been performed; do not install or load the module yet.
+Current diagnostic patches are on dev/bcm4350-investigation. Both have been successfully applied and compiled into brcmfmac.ko against the installed 7.4.0-6-cachyos build tree. MODPOST and BTF completed and vermagic matches. Runtime testing has not been performed; do not install or load the module yet. The patches target the in-tree Linux brcmfmac driver and are intended to be distro-independent; they are not a universal prebuilt .ko.
 
 ## 1. Get the branch
 
@@ -32,7 +32,7 @@ If either check fails, stop and send the full error output. Do not use --reject,
 
 ## 4. Build only the brcmfmac module
 
-Use the headers/build tree for the currently running kernel. This CachyOS kernel was built with Clang; use LLVM=1 LLVM_IAS=1 so Kbuild selects the matching LLVM toolchain. Because this test invokes the brcmfmac subdirectory directly with M=..., it bypasses the parent brcm80211/Makefile, which normally adds -DDEBUG when CONFIG_BRCMDBG=y. Pass KCFLAGS=-DDEBUG explicitly; otherwise debug.c is compiled while debug.h supplies conflicting inline stubs:
+Use the headers/build tree for the currently running kernel. This CachyOS kernel was built with Clang; use LLVM=1 LLVM_IAS=1 so Kbuild selects the matching LLVM toolchain. Because this test invokes the brcmfmac subdirectory directly with M=..., it bypasses the parent brcm80211/Makefile, which normally adds -DDEBUG when CONFIG_BRCMDBG=y. Pass KCFLAGS=-DDEBUG explicitly for this standalone subdirectory build; otherwise debug.c is compiled while debug.h supplies conflicting inline stubs. This KCFLAGS workaround is not part of the driver patch and is not needed for a normal in-tree kernel build:
 
     KDIR="/usr/lib/modules/$(uname -r)/build"
     MODDIR="$HOME/Downloads/cachyos-7.4.0-5-bcm4350-test/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
@@ -75,7 +75,7 @@ Send:
 - complete module build output if it fails, or the final build summary if it succeeds;
 - output of the modinfo command.
 
-Do not upload proprietary Apple firmware or the AirPortBrcmNIC kext to this repository.
+The AirPortBrcmNIC kext at the repository root is intentionally retained as a user-supplied static-analysis reference. Do not replace it or mistake it for a Linux firmware blob. Do not add extracted Apple firmware payloads as Linux firmware candidates.
 
 ## Optional: verify installed firmware payload
 
@@ -88,3 +88,24 @@ Check the installed compressed firmware after decompression:
     zstd -dc /usr/lib/firmware/brcm/brcmfmac4350c2-pcie.bin.zst | sha256sum
 
 This checksum has not yet been compared with the user's local file. If it differs, do not replace the image automatically; provide the result first.
+
+
+## 8. Upstream source compatibility matrix
+
+The GitHub Actions workflow `.github/workflows/patch-compat.yml` runs `git apply --check` for both patches against these source refs:
+
+| Kernel source | Ref | Purpose |
+|---|---|---|
+| CachyOS/linux | `cachyos-7.4.0-5` | Source corresponding to the local 7.4.0-6-cachyos module build |
+| torvalds/linux | `v7.4` | Mainline |
+| gregkh/linux | `v7.3.11` | Stable/LTS |
+| gregkh/linux | `v6.18.71` | LTS |
+| gregkh/linux | `v6.12.123` | LTS |
+| gregkh/linux | `v6.6.166` | LTS |
+| gregkh/linux | `v6.1.196` | LTS |
+
+The patch contexts have been checked against the source files for all listed refs. The Actions result is the authoritative `git apply --check` result. This matrix does not yet compile the module against all seven kernels; compilation is confirmed only for the user's 7.4.0-6-cachyos build tree.
+
+## 9. Apple kext reference
+
+`AirPortBrcmNIC` at the repository root is intentionally retained at the user's request for static analysis. It is an Apple host-driver binary, not a brcmfmac firmware image. The Apple 7.77 dlarray is an offload-core image and is not a drop-in Linux main firmware.
