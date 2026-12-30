@@ -71,7 +71,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drive
 +		parsed.mcs = value & 0x0f;
 +		parsed.nss = (rspec & BRCMF_RSPEC_VHT_NSS_MASK) >>
 +			     BRCMF_RSPEC_VHT_NSS_SHIFT;
-+		if (parsed.mcs > 9 || !parsed.nss || parsed.nss > 8)
++		if (parsed.mcs > 11 || !parsed.nss || parsed.nss > 8)
 +			return false;
 +		parsed.flags |= RATE_INFO_FLAGS_VHT_MCS;
 +		break;
