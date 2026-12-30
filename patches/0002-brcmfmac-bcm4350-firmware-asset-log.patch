@@ -19,7 +19,7 @@ firmware-selection change.
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
-@@ -2175,6 +2175,22 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
+@@ -2179,6 +2179,22 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
  	 */
  	brcmf_pcie_adjust_ramsize(devinfo, (u8 *)fw->data, fw->size);
  
