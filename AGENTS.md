@@ -71,6 +71,7 @@ Observed:
 - Loaded/installed `brcmfmac_wcc` srcversion: `48FEB72B5C763DD2CF59B61`.
 - The local source tree contains the ratespec decoder, association HT-IE logging and TX-retry extraction markers. A local `brcmfmac.ko` exists with srcversion `2DA193E264D74A10EA93EF7`, vermagic `7.4.0-6-cachyos SMP preempt mod_unload`; it was **not loaded** in this snapshot. Do not assume its exact provenance or install it without review.
 - Current association: 2.4 GHz channel 9 / 2452 MHz, **20 MHz width**, signal about `-42 dBm`. The AP's cached beacon advertises HT20/HT40 and secondary channel above; this does not mean the client negotiated HT40.
+- An upstream HT40-announcement patch posted on 2026-12-28 was compared with this source. The laptop already exposes HT20/HT40 in `iw phy`, so that patch's specific capability-stripping failure mode is not observed; see section 15.
 - `iw` reports RX 6 Mbit/s / TX 24 Mbit/s, but the currently loaded stock driver has the known legacy STA_INFO reporting limitation. These displayed values do not establish the true negotiated HT MCS/NSS/rate.
 - Station counters: `tx failed: 2`; `ip -s link` showed 287 RX drops. These are cumulative snapshots, not a measured retry rate.
 - `iw survey dump` returned no data; `ethtool -S` exposes no stats; debugfs ieee80211 was unavailable. Thus this dump does not quantify channel airtime or retries.
