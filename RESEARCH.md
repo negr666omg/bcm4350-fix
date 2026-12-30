@@ -510,3 +510,35 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 2. Review the patch code for upstream-quality details and prepare separate, narrowly scoped kernel patches; do not claim upstream acceptance until submitted and reviewed.
 3. Use brcmfmac tracepoints and non-disruptive reads to collect live association/ratespec/firmware evidence before any runtime change.
 4. Continue comparing Apple kext routines with Linux only where transport, firmware format and data structures can be identified with confidence.
+
+
+## 2026-12-29 — universal patch matrix and Apple host-driver static analysis
+
+### Cross-version patch compatibility — confirmed
+- The GitHub Actions run 52679271710 completed successfully for all seven source refs. The job for each of CachyOS cachyos-7.4.0-5, upstream Linux v7.4, stable v7.3.11, and LTS v6.18.71, v6.12.123, v6.6.166, and v6.1.196 finished with conclusion success.
+- The workflow performs actual git apply --check for both original diagnostic patches and the clean upstream candidate patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch.
+- This proves patch application against those source refs. It does not prove a successful build or runtime operation on all of them.
+
+### Clean upstream patch status
+- The clean functional patch is separate from the diagnostic series and omits the extra association/ratespec/firmware logging. It reads STA_INFO v7 tx_rspec/rx_rspec with exact length guards and falls back to the existing legacy fields.
+- The clean patch passed the seven-kernel apply-check matrix. It has not yet been compiled. The successful user-side module build was for the diagnostic patch set, not the clean upstream patch.
+- Next build should use a fresh copy of the original cachyos-7.4.0-5 source and apply only patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch. Do not apply it on top of diagnostic patch 0001 because they modify the same cfg80211 rate-reporting block.
+
+### Automated Apple kext static analysis — confirmed
+- The GitHub Actions workflow apple-kext-analysis.yml completed successfully for the user-supplied AirPortBrcmNIC file. It confirmed the Mach-O x86_64 kext format and SHA-256 98c3c8a4d7288bdde60c2c970d4150191b4d9ad6ef798341bb5203363e10f7cb.
+- The job's artifact is apple-bcm4350-kext-analysis (artifact ID 18211495574). The committed condensed findings are in APPLE-KEXT-STATIC-ANALYSIS.md. The analysis is static only; no Apple driver code is executed.
+- Symbols identified include _wlc_phy_init, _wlc_phy_chanspec_set, _wlc_phy_chanspec_shm_set, _wlc_phy_chanspec_set_acphy, _wlc_phy_chanspec_set_htphy, _wlc_phy_chanspec_set_nphy, _wlc_ratespec2wlrspec, _wlc_ratesel_init, _wlc_ratesel_pick_rate, and _wlc_ratesel_gettxrate.
+- The Apple channel-set dispatcher selects PHY-specific channel routines and also updates shared-memory chanspec state. This confirms Apple implements host-side PHY/channel control for multiple PHY families.
+- Apple has its own ratespec conversion and rate-selection routines. This is useful corroboration for the Broadcom ratespec fields, but the Apple rate-selection algorithm is not a direct Linux brcmfmac porting target.
+- _wlc_ol_up remains a separate Apple offload path, with _bcm_olmsg_create/_bcm_olmsg_init transport setup and the previously established selection of _dlarray_4350pci. This remains distinct from the ordinary Linux brcmfmac main firmware and transport.
+- Therefore the portable Linux work remains within FullMAC semantics: report firmware-supplied station rates correctly, inspect association information, and use existing firmware iovar interfaces. Do not port Apple AC-PHY/HT-PHY register sequences or rate-control routines into brcmfmac without proving a matching Linux firmware ABI and exact chip/PHY/revision applicability.
+
+### Reproducible tooling
+- scripts/analyze-apple-kext.sh now uses llvm-objdump --macho --syms (not llvm-nm --macho, which is unsupported by the Ubuntu runner's LLVM package) and stores each targeted disassembly before printing a bounded excerpt (avoiding a broken pipe from head).
+- .github/workflows/apple-kext-analysis.yml installs LLVM tools, checks the kext metadata/hash, gathers relevant symbols/strings and disassembles targeted PHY/rate/offload functions, then uploads an analysis artifact with 14-day retention.
+- The first run failed on llvm-nm option compatibility; that was corrected, and the rerun completed successfully.
+
+### Universal integration status
+- All current patch files pass apply checks against seven CachyOS, upstream mainline, stable and LTS source refs. CachyOS remains the only source tree on which full module compilation has been confirmed so far.
+- The clean upstream ratespec patch remains uncompiled/unloaded. Do not describe the project as runtime-fixed or as a universal prebuilt module.
+- The user-supplied AirPortBrcmNIC root binary remains intentionally tracked for further reverse engineering; do not delete or replace it.
