@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: bcm4350-fix research <noreply@example.invalid>
 Date: Tue, 29 Dec 2026 14:00:00 +0100
-Subject: [PATCH 2/2] brcmfmac: log BCM4350 PCIe firmware assets
+Subject: [PATCH] brcmfmac: log BCM4350 PCIe firmware assets
 
 Report the exact firmware/NVRAM/CLM/TXCAP payload sizes and reset vector
 for BCM4350 during driver setup. Also include the selected board and
@@ -13,13 +13,13 @@ in the kernel log, which is needed before attempting an Apple-specific
 firmware-selection change.
 
 ---
- drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c | 13 +++++++++++++
- 1 file changed, 13 insertions(+)
+ drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c | 16 +++++++++++++++++
+ 1 file changed, 16 insertions(+)
 
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
-@@ -2175,6 +2175,19 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
+@@ -2175,6 +2175,22 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
  	 */
  	brcmf_pcie_adjust_ramsize(devinfo, (u8 *)fw->data, fw->size);
  
