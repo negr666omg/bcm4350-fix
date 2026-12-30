@@ -28,7 +28,7 @@ HT/VHT MCS/NSS fields.
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
-@@ -3177,6 +3177,112 @@ brcmf_cfg80211_get_station_ibss(struct brcmf_if *ifp,
+@@ -3177,4 +3177,110 @@
  	return 0;
  }
  
@@ -139,8 +139,6 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drive
 +}
 +
  static s32
- brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
- 			   const u8 *mac, struct station_info *sinfo)
 @@ -3242,14 +3348,18 @@ brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
  		sinfo->rx_packets = le32_to_cpu(sta_info_le.rx_ucast_pkts);
  		sinfo->rx_packets += le32_to_cpu(sta_info_le.rx_mcast_pkts);
