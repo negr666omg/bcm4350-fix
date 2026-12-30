@@ -724,3 +724,8 @@ Do not install any old artifact named brcmfmac-cachyos-7.4-build.
 Existing mega-dumps predate the generated-header bundle, so the revised workflow must skip packaging until a new snapshot is uploaded. After updating the local folder, run ./megadump.sh once without sudo. The push starts the exact-ABI Actions build. Only an artifact from a successful run named brcmfmac-a1708-<kernel>-exact-abi-test is eligible for the guarded installer.
 
 These changes are build/install tooling and diagnostics only. They do not implement a demonstrated Wi-Fi throughput improvement. The actual negotiated MCS/NSS/bandwidth, retry statistics and runtime driver behaviour still need testing.
+
+
+### Rollback hardening follow-up
+
+The rollback helper now accepts an optional kernel-release argument so a booted fallback kernel can remove the managed override from the failed target kernel's module tree. It verifies the ownership marker, restores the test override if depmod or stock-module selection verification fails, and never modifies the package-owned driver. Actions syntax validation passed on the preceding workflow run; the updated script will be revalidated by CI after this commit.

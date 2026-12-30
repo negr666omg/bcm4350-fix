@@ -69,3 +69,15 @@ sudo reboot
 The rollback removes only the updates/brcmfmac.ko carrying the project's ownership marker. It runs depmod, checks that modinfo resolves the package-owned module under kernel/, and saves the removed test module under .work/driver-backups/. It does not modify the stock .ko.zst.
 
 If desktop Wi-Fi fails after reboot, switch to a TTY and run the rollback script. If the running kernel cannot be booted, boot another installed kernel and remove only the marked updates/brcmfmac.ko from the affected kernel's module tree; leave the package-owned kernel/ file untouched.
+
+
+## Emergency rollback from another installed kernel
+
+If the test kernel itself will not boot, boot any other installed kernel, then pass the affected kernel release explicitly. Example:
+
+```bash
+cd ~/bcm4350-fix
+./scripts/rollback-stock-brcmfmac.sh 7.4.0-6-cachyos
+```
+
+The script operates only on that kernel's module tree, checks the ownership marker, runs depmod for that release, and confirms that the package-owned module is selected. It does not alter the currently running kernel's loaded module.
