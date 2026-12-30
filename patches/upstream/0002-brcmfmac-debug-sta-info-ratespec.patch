@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bcm4350-fix research <noreply@example.invalid>
+Date: Wed, 30 Dec 2026 06:20:00 +0000
+Subject: [PATCH] brcmfmac: correct and trace STA_INFO v7 ratespec decoding
+
+Use the documented two-bit WL_RSPEC_ENCODING field mask. Add opt-in
+BRCMF_CONN diagnostics for STA_INFO version/length, raw TX/RX ratespec,
+and the decoded rate fields or the reason decoding fell back.
+
+The diagnostic output is enabled with the existing brcmfmac debug mask;
+it does not change association, rate control, firmware, or PHY settings.
+
+---
+ drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c | 29 ++++++++++++++++++-----
+ 1 file changed, 23 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+@@ -3190,7 +3190,7 @@
+ #define BRCMF_RSPEC_BW_160MHZ	0x00040000
+ #define BRCMF_RSPEC_SGI		0x00800000
+-#define BRCMF_RSPEC_ENCODING_MASK	0x07000000
++#define BRCMF_RSPEC_ENCODING_MASK	0x03000000
+ #define BRCMF_RSPEC_ENCODE_HT		0x01000000
+ #define BRCMF_RSPEC_ENCODE_VHT		0x02000000
+@@ -3240,10 +3240,14 @@ brcmf_sta_info_get_rate(const struct brcmf_sta_info_le *sta_info, bool tx,
+ 	u32 rspec;
+ 
+ 	memset(rate, 0, sizeof(*rate));
+-	if (version < 7)
++	if (version < 7) {
++		brcmf_dbg(CONN, "STA_INFO version=%u; v7 required\n", version);
+ 		return false;
++	}
+ 
+ 	if (tx) {
+ 		required_len = offsetof(struct brcmf_sta_info_le, v7.tx_rspec) +
+ 			       sizeof(sta_info->v7.tx_rspec);
+-		if (info_len < required_len)
++		if (info_len < required_len) {
++			brcmf_dbg(CONN, "STA_INFO TX truncated: version=%u len=%u need=%zu\n",
++				  version, info_len, required_len);
+ 			return false;
++		}
+ 		rspec = le32_to_cpu(sta_info->v7.tx_rspec);
+ 	} else {
+ 		required_len = offsetof(struct brcmf_sta_info_le, v7.rx_rspec) +
+ 			       sizeof(sta_info->v7.rx_rspec);
+-		if (info_len < required_len)
++		if (info_len < required_len) {
++			brcmf_dbg(CONN, "STA_INFO RX truncated: version=%u len=%u need=%zu\n",
++				  version, info_len, required_len);
+ 			return false;
++		}
+ 		rspec = le32_to_cpu(sta_info->v7.rx_rspec);
+ 	}
+ 
+-	return brcmf_rspec_to_rate_info(rspec, rate);
++	if (!brcmf_rspec_to_rate_info(rspec, rate)) {
++		brcmf_dbg(CONN, "STA_INFO %s rspec=0x%08x unsupported; legacy fallback\n",
++			  tx ? "TX" : "RX", rspec);
++		return false;
++	}
++
++	brcmf_dbg(CONN,
++		  "STA_INFO %s rspec=0x%08x flags=0x%x mcs=%u nss=%u bw=%u\n",
++		  tx ? "TX" : "RX", rspec, rate->flags, rate->mcs,
++		  rate->nss, rate->bw);
++	return true;
+ }
+-- 
+2.52.0
