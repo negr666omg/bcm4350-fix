@@ -24,7 +24,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drive
 +#define BRCMF_RSPEC_ENCODING_MASK	0x03000000
  #define BRCMF_RSPEC_ENCODE_HT		0x01000000
  #define BRCMF_RSPEC_ENCODE_VHT		0x02000000
-@@ -3240,19 +3240,37 @@ brcmf_sta_info_get_rate(const struct brcmf_sta_info_le *sta_info, bool tx,
+@@ -3240,22 +3240,40 @@ brcmf_sta_info_get_rate(const struct brcmf_sta_info_le *sta_info, bool tx,
  	u32 rspec;
  
  	memset(rate, 0, sizeof(*rate));
