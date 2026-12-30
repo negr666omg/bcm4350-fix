@@ -32,7 +32,7 @@ If either check fails, stop and send the full error output. Do not use --reject,
 
 ## 4. Build only the brcmfmac module
 
-Use the headers/build tree for the currently running kernel:
+Use the headers/build tree for the currently running kernel. This CachyOS kernel was built with Clang; use LLVM=1 LLVM_IAS=1 so Kbuild selects the matching LLVM toolchain:
 
     KDIR="/usr/lib/modules/$(uname -r)/build"
     MODDIR="$HOME/Downloads/cachyos-7.4.0-5-bcm4350-test/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
@@ -40,7 +40,7 @@ Use the headers/build tree for the currently running kernel:
     test -f "$KDIR/Makefile"
     test -f "$KDIR/Module.symvers"
     grep '^CONFIG_BRCMFMAC=' "$KDIR/.config"
-    make -C "$KDIR" M="$MODDIR" modules
+    make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 modules
 
 Then check the artifact:
 
