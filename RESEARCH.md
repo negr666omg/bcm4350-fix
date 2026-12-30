@@ -551,3 +551,22 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 - The same upstream cfg80211 source confirms its HT bitrate calculator rejects `rate->mcs >= 32`. Therefore HT MCS 32 must not be surfaced as an ordinary RATE_INFO_FLAGS_MCS value; the candidate's `value > 31` rejection and legacy fallback are intentional.
 - This correction changes one condition in each patch and does not alter patch hunk counts. The seven-source Actions matrix has been triggered again and must pass before treating the updated patch series as compatibility-verified.
 - This review demonstrates why source compatibility alone is insufficient: decoder semantics must agree with the exact cfg80211 rate calculation supported across the target kernel range.
+
+
+## External research update (2026-12-30)
+
+A broader GitHub and upstream search found no separate production-ready Linux replacement for BCM4350 PCIe. Linux `brcmfmac` remains the native Linux driver. A new, useful independent implementation was found in the current OpenBSD source tree: `bwfm(4)` explicitly supports BCM4350 over PCIe. Its PCI table includes BCM4350, its chip dispatcher selects `4350c2` for chip revisions <=7, and its firmware station-info header includes v7 `tx_rspec`/`rx_rspec`. The OpenBSD rate-display path still consumes legacy `tx_rate`; it is a cross-check/reference, not a Linux patch to transplant.
+
+New research and source conclusions are recorded in:
+- [EXTERNAL-RESEARCH-2026-12.md](EXTERNAL-RESEARCH-2026-12.md)
+- [CLEAN-START.md](CLEAN-START.md)
+
+Important upstream country-code fix:
+- Commit [c56821fb3eeec2a8fbf30086b85fdb836cf4e781](https://github.com/torvalds/linux/commit/c56821fb3eeec2a8fbf30086b85fdb836cf4e781) adds BCM4350 to the ISO-3166 country fallback.
+- Verified present in Linux v7.4 and CachyOS ref `cachyos-7.4.0-5`.
+- Verified absent in stable refs `v7.3.11` and `v6.18.71` as of 2026-12-30; an AUTOSEL backport was posted for 7.3–6.6 on 2026-12-21, but the posting alone does not establish that every stable package has received it.
+- This is a regulatory/DFS visibility fix, not a direct 2.4 GHz PHY-rate or throughput fix. The upstream author's same-model Fedora 44 / Linux 7.1.12 test reported that an AP on DFS channel 116 became visible after the change.
+
+Other leads (FreeBSD native driver, AirDrop/AWDL firmware patch, MacBook12 NVRAM override, Ubuntu-specific DMA/IOMMU regression, suspend/D3cold report, and community reports) were reviewed and classified in the external research document. None should be installed or copied into the active driver as a general speed fix.
+
+The local working directories were deleted by the user. Therefore the next work must start from a fresh repository clone and a fresh kernel-source worktree; do not assume any previously used `~/Downloads/cachyos-7.4.0-5`, build folder, or temporary extracted macOS files still exist. The repository's root `AirPortBrcmNIC` is intentionally retained and must not be deleted or replaced.
