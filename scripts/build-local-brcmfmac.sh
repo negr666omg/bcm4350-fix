@@ -4,6 +4,12 @@
 # It never installs, loads, unloads, or replaces a live kernel module.
 set -euo pipefail
 
+if [ "${ALLOW_LOCAL_BRCMFMAC_BUILD:-}" != "1" ]; then
+    echo "Local compilation is disabled by default. The maintained path is GitHub Actions." >&2
+    echo "For an explicitly requested local build only: ALLOW_LOCAL_BRCMFMAC_BUILD=1 bash scripts/build-local-brcmfmac.sh" >&2
+    exit 2
+fi
+
 KVER="$(uname -r)"
 EXPECTED="7.4.0-6-cachyos"
 if [ "$KVER" != "$EXPECTED" ]; then
@@ -13,11 +19,12 @@ fi
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KDIR="/usr/lib/modules/$KVER/build"
-SRC="$HOME/Downloads/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+SOURCE_ROOT="$REPO/cachyos-7.4.0-5"
+SRC="$SOURCE_ROOT/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
 PATCH="$REPO/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-LOG="$HOME/bcm4350-local-build-$STAMP.log"
-BACKUP="$HOME/.cache/bcm4350-build-backups/$STAMP"
+LOG="$REPO/reports/builds/bcm4350-local-build-$STAMP.log"
+BACKUP="$REPO/.work/build-backups/$STAMP"
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
@@ -53,7 +60,7 @@ grep -q 'sinfo->tx_retries = min_t' "$SRC/cfg80211.c" ||
     fail "TX retry patch did not apply"
 
 # Preserve any earlier test modules before cleaning generated build products.
-mkdir -p "$BACKUP"
+mkdir -p "$BACKUP" "$(dirname "$LOG")"
 for f in "$SRC/brcmfmac.ko" "$SRC/wcc/brcmfmac-wcc.ko"; do
     if [ -f "$f" ]; then
         cp -a "$f" "$BACKUP/"
