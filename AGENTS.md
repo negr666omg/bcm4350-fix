@@ -107,5 +107,6 @@ These results validate the CI workflows, **not** a runtime fix or an installable
 - scripts/install-brcmfmac-test.sh is the only supported installation path. It extracts only allowlisted files from a GitHub Actions ZIP, verifies checksums and local kernel build fingerprints, and writes only updates/brcmfmac.ko.
 - The package-owned kernel/.../brcmfmac.ko.zst must never be overwritten or deleted. Keep the existing brcmfmac_wcc unchanged; installation requires its srcversion to match the build baseline.
 - scripts/rollback-stock-brcmfmac.sh removes only an override carrying the exact managed_by=bcm4350-fix ownership marker, runs depmod, verifies the package module under kernel/ is selected, and asks the user to reboot. Never unload a live driver automatically.
-- The mega-dump must contain a normalized archive of the current generated Kbuild headers, excluding compile.h and .cmd files, before CI can package an installable candidate.
+- The hardware mega-dump is a one-time A1708 hardware/firmware/kernel inventory; do not ask the user to repeat it for source or driver changes.
+- The exact build ABI is captured separately, once per installed kernel/build configuration, by scripts/publish-kernel-abi.sh. GitHub Actions reuses that archive for later patch builds. Recapture only after kernel/config/Module.symvers/generated-header changes.
 - A successful CI build is not a runtime test. Follow DRIVER-TESTING.md, then collect runtime checks and a controlled throughput comparison. Never promise that reporting patches alone improve throughput.

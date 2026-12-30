@@ -27,7 +27,7 @@ From the repository directory:
 ./megadump.sh
 ```
 
-The script verifies the Git branch, origin remote and clean working tree; collects a read-only hardware/driver/kernel snapshot; creates a sanitized archive under `reports/`; commits only that archive; and pushes it to the current investigation branch.
+The script verifies the Git branch, origin remote and clean working tree; collects the read-only A1708 hardware/driver/kernel baseline; creates a sanitized archive under `reports/`; commits only that archive; and pushes it to the current investigation branch. This is a one-time hardware inventory, not a routine command for every driver iteration.
 
 The collector captures:
 - A1708 identity and hardware inventory (DMI, CPU, memory, PCIe, USB);
@@ -65,9 +65,9 @@ These are diagnostic/reporting changes. They do **not** force HT40/MCS, change f
 
 The previous GitHub Actions artifacts named brcmfmac-cachyos-7.4-build are compile-only smoke tests. Their recorded logs show missing Module.symvers, more than 225 unresolved-symbol warnings and a vermagic that does not match the laptop. Do not install them.
 
-The updated mega-dump captures the current kernel's .config, Module.symvers and normalized generated Kbuild headers. GitHub Actions uses this exact ABI snapshot to prepare a strict external-module build. The job fails closed if the bundle is missing, MODPOST reports unresolved symbols, the built vermagic differs, or the built WCC srcversion differs from the installed WCC baseline.
+The initial mega-dump already provides the hardware and driver baseline. A separate one-time scripts/publish-kernel-abi.sh captures only the current kernel's .config, Module.symvers and normalized generated Kbuild headers, without repeating hardware collection. GitHub Actions reuses this ABI snapshot for subsequent source builds. The job fails closed if the bundle is missing, MODPOST reports unresolved symbols, the built vermagic differs, or the built WCC srcversion differs from the installed WCC baseline.
 
-After the new mega-dump is pushed and the exact-ABI job succeeds, download its artifact ZIP and follow DRIVER-TESTING.md. The only supported install/rollback paths are:
+After the ABI-only snapshot is pushed and the exact-ABI job succeeds, download its artifact ZIP and follow DRIVER-TESTING.md. The only supported install/rollback paths are:
 
 - scripts/install-brcmfmac-test.sh — verifies the artifact against the local kernel build tree and installs only updates/brcmfmac.ko.
 - scripts/check-brcmfmac-runtime.sh — read-only post-reboot module, station and kernel-log check.
@@ -78,7 +78,7 @@ No CI artifact proves runtime stability or guarantees higher throughput. The mai
 
 ## Test-driver procedure
 
-See DRIVER-TESTING.md for the one-command mega-dump refresh, exact-ABI GitHub build, guarded installation, post-reboot verification and stock-driver rollback.
+See DRIVER-TESTING.md for the one-time ABI-only capture, reusable GitHub build, guarded installation, post-reboot verification and stock-driver rollback.
 
 ## AI-agent instructions
 

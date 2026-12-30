@@ -2,24 +2,28 @@
 
 Target: Apple MacBookPro14,1 / A1708, BCM4350 PCIe (14e4:43a3). This is a guarded diagnostic-driver experiment, not a proven throughput fix.
 
-## 1. Update and publish one fresh ABI mega-dump
+## 1. Publish the kernel ABI snapshot once (no hardware mega-dump)
 
-Run as the normal user (never sudo ./megadump.sh):
+The full A1708 hardware mega-dump has already been collected. Do not run ./megadump.sh again for this driver build.
+
+Update the existing checkout and publish only the missing kernel build metadata:
 
 ```bash
 cd ~/bcm4350-fix
 git switch dev/bcm4350-investigation
 git pull --ff-only origin dev/bcm4350-investigation
-./megadump.sh
+./scripts/publish-kernel-abi.sh
 ```
 
-The new collector adds a normalized archive of the exact kernel's generated Kbuild headers, as well as .config, Module.symvers, the kernel release and the installed WCC srcversion. The root script commits and pushes the new report.
+This small read-only script captures only the running kernel .config, Module.symvers, generated Kbuild headers, vermagic and installed WCC module identity. It does not repeat DMI/PCIe/hardware inventory, query Wi-Fi, scan networks or collect kernel logs.
+
+The resulting reports/kernel-abi-*.tar.gz is reused by every subsequent GitHub Actions patch build. Run this ABI-only capture again only after installing/updating the kernel or changing its build configuration, headers or symbol table.
 
 ## 2. Wait for the exact-ABI Actions artifact
 
 Open [GitHub Actions — brcmfmac exact-ABI build](https://github.com/negr666omg/bcm4350-fix/actions/workflows/brcmfmac-build.yml).
 
-The workflow intentionally produces no installable artifact from the old mega-dump, because it lacks the full generated-header bundle. After the new mega-dump is pushed, the workflow will:
+The workflow reads the separate ABI-only archive, not the hardware mega-dump. Once that archive is pushed, the workflow will:
 - restore the laptop's .config, Module.symvers, and normalized generated headers;
 - compile with strict MODPOST (no unresolved-symbol warning override);
 - verify exact vermagic;

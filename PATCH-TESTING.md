@@ -20,13 +20,13 @@ git switch dev/bcm4350-investigation
 git pull --ff-only
 ```
 
-Collect and publish the single sanitized diagnostic archive:
+Collect and publish the hardware mega-dump once for the initial machine inventory (already done for this laptop). Do not rerun it for routine driver changes. If an exact-ABI module build is needed, publish the separate ABI-only snapshot once:
 
 ```bash
-./megadump.sh
+./scripts/publish-kernel-abi.sh
 ```
 
-The root script verifies the correct branch and GitHub remote, refuses to run with unrelated uncommitted changes, calls `scripts/collect-a1708-megadump.sh`, then commits and pushes only the archive it just created. All temporary and generated content remains inside this repository.
+The root script megadump.sh is only for the one-time hardware baseline. The ABI-only publisher verifies the correct branch and GitHub remote, refuses to run with unrelated uncommitted changes, calls `scripts/collect-a1708-megadump.sh`, then commits and pushes only the archive it just created. All temporary and generated content remains inside this repository. The ABI archive contains no DMI inventory, Wi-Fi scan, PCI device dump or hardware report; GitHub Actions reuses it until the installed kernel build ABI changes.
 
 The collector is read-only. It does not build, install, load/unload modules, change networking, run a new Wi-Fi scan, or reboot. It captures the current state of the A1708, BCM4350, driver, firmware and local kernel build inputs, including `.config`, `Module.symvers` and generated headers where available.
 
@@ -41,9 +41,9 @@ These patches improve observability. They do not force HT40/MCS, change firmware
 ## GitHub Actions and module safety
 
 - .github/workflows/patch-compat.yml checks the maintained patches against selected CachyOS, mainline, stable and LTS source refs.
-- .github/workflows/brcmfmac-build.yml creates an A1708 test module only when the latest mega-dump contains the exact kernel .config, Module.symvers and generated-header bundle.
+- .github/workflows/brcmfmac-build.yml creates an A1708 test module only when a published reports/kernel-abi-*.tar.gz snapshot contains the exact kernel .config, Module.symvers and generated-header bundle.
 - The job runs MODPOST strictly (no KBUILD_MODPOST_WARN=1) and creates an installable candidate only after it verifies zero unresolved-symbol warnings, exact vermagic, and a built WCC srcversion equal to the installed WCC baseline.
-- If the required ABI evidence is missing, the workflow skips packaging. It must never fall back to the old compile-only build.
+- If the required ABI evidence is missing, the workflow skips packaging. Publish it once with scripts/publish-kernel-abi.sh; do not rerun the hardware mega-dump. The workflow must never fall back to the old compile-only build.
 
 Older artifacts named brcmfmac-cachyos-7.4-build are not installable: the recorded CI run had no Module.symvers, used KBUILD_MODPOST_WARN=1, suppressed more than 225 unresolved-symbol warnings, and produced vermagic 7.4.0-ga91cac057a7b-dirty, not the laptop's 7.4.0-6-cachyos.
 

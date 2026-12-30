@@ -729,3 +729,21 @@ These changes are build/install tooling and diagnostics only. They do not implem
 ### Rollback hardening follow-up
 
 The rollback helper now accepts an optional kernel-release argument so a booted fallback kernel can remove the managed override from the failed target kernel's module tree. It verifies the ownership marker, restores the test override if depmod or stock-module selection verification fails, and never modifies the package-owned driver. Actions syntax validation passed on the preceding workflow run; the updated script will be revalidated by CI after this commit.
+
+
+## 19. Correction: hardware mega-dump is one-time; build ABI snapshot is separate — 2026-12-30
+
+The prior section 18 said to run ./megadump.sh again because the first ABI workflow expected the full generated-header bundle to be embedded in a newer hardware archive. That instruction conflated two distinct data sets and is superseded.
+
+Confirmed:
+- The existing reports/a1708-megadump-20261230-062338.tar.gz is the hardware/driver baseline. It already records the A1708 identity, PCIe/BCM4350, firmware/NVRAM identity, station state, kernel logs, .config, Module.symvers and individual generated headers.
+- The only reason the first exact-ABI workflow could not use it was packaging/metadata format: the archive did not contain a normalized whole generated-header bundle and the required stock vermagic/WCC metadata in the exact structure the workflow expected.
+- Repeating DMI, PCIe, Wi-Fi and firmware collection is unnecessary for that build requirement.
+
+Correction to procedure:
+- Keep the original mega-dump as the one-time hardware inventory. Do not rerun it for driver source edits.
+- Use scripts/publish-kernel-abi.sh to publish a small ABI-only archive containing the current kernel .config, Module.symvers, generated Kbuild headers and module metadata. This is one-time per installed kernel/build configuration.
+- GitHub Actions consumes the latest reports/kernel-abi-*.tar.gz and reuses it for subsequent driver patch builds. Recapture only after kernel/config/header/Module.symvers changes.
+- DRIVER-TESTING.md, README.md, PATCH-TESTING.md, CLEAN-START.md and AGENTS.md now distinguish the one-time hardware dump from the separate ABI-only snapshot.
+
+No Wi-Fi settings, firmware, kernel modules or router configuration were changed by this correction.

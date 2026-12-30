@@ -42,13 +42,13 @@ mkdir -p .work
 git pull --ff-only
 ```
 
-## Collect and publish the A1708 mega-dump
+## One-time hardware inventory: A1708 mega-dump
 
 ```bash
 ./megadump.sh
 ```
 
-This runs the read-only collector and then commits/pushes only the sanitized archive it generated. It checks the branch, GitHub origin and working-tree cleanliness first. The archive is saved under `reports/a1708-megadump-*.tar.gz`.
+This runs the read-only collector and then commits/pushes only the sanitized hardware archive it generated. It is the one-time hardware inventory for this laptop; do not rerun it for routine driver changes. It checks the branch, GitHub origin and working-tree cleanliness first. The archive is saved under `reports/a1708-megadump-*.tar.gz`.
 
 The collector gathers DMI/hardware inventory, PCIe/IOMMU state, loaded and installed module metadata, Wi-Fi PHY/association/station statistics, available debugfs msgbuf counters, firmware/NVRAM identity and hashes, current-boot kernel errors, kernel config, `Module.symvers`, generated headers and checksums of the existing local driver source.
 
@@ -71,3 +71,14 @@ Local compilation is disabled by default. The old helper requires an explicit `A
 ## Safety boundary
 
 Do not hot-replace the active `brcmfmac` module, unload it, force a disconnect, replace the installed firmware, or reboot into an unverified module. The previously observed firmware command timeouts make blind runtime testing especially inappropriate. Review source changes, module metadata and a rollback plan before any future runtime test.
+
+
+## One-time kernel ABI snapshot for GitHub builds
+
+The hardware mega-dump already contains the machine inventory. Exact external-module builds additionally need a reproducible snapshot of the installed kernel build ABI. Capture that separately, once per installed kernel/build configuration:
+
+```bash
+./scripts/publish-kernel-abi.sh
+```
+
+This publishes only .config, Module.symvers, generated build headers and stock core/WCC module metadata. It does not repeat DMI/PCIe/Wi-Fi collection. GitHub Actions reuses the resulting reports/kernel-abi-*.tar.gz for subsequent driver source changes. Repeat only when the running kernel or its build ABI changes.
