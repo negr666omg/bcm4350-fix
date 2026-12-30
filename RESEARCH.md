@@ -1,0 +1,318 @@
+# BCM4350 on Linux — research log
+
+**Project:** BCM4350 / BCM4350C2 Linux driver and firmware investigation  
+**Repository:** https://github.com/negr666omg/bcm4350-fix  
+**Last consolidated:** 2026-12-29  
+**Status:** unresolved; stock Linux firmware works, but observed link-rate behaviour is still unexplained.
+
+This file is the project source of truth. It records confirmed system facts, experiments, source-code findings, failed approaches, open questions, and next steps. Update it whenever new evidence is collected. Do not silently turn a hypothesis into a fact.
+
+## 1. Goal and constraints
+
+The goal is to diagnose and, if possible, fix poor/unexpected 802.11n link-rate behaviour of the Broadcom BCM4350 PCIe adapter in a 2017 MacBook Pro running Linux.
+
+The work should aim for a reproducible technical fix, not a collection of generic tuning suggestions.
+
+Constraints and preferences:
+- The user cannot or does not want to change router settings. Do not make router reconfiguration the proposed solution.
+- Do not spend time on TUN, proxy bypass, policy routing, or VPN routing. The user explicitly asked to keep those out of this Wi-Fi investigation.
+- Do not suggest repeatedly disconnecting/reconnecting NetworkManager, unloading/reloading brcmfmac, or testing unverified firmware. A previous reconnect attempt left Wi-Fi down until reboot.
+- Do not retry the extracted Apple 7.77 firmware image as a raw brcmfmac firmware file; that test crashed the driver.
+- Do not publish Apple proprietary firmware or kext binaries in this public repository. Store versions, hashes, extraction notes, and reproducible analysis instead.
+- Keep commands safe and reversible. Make backups before changing firmware or driver files.
+- Distinguish an instantaneous rate shown by iw from the maximum negotiated/advertised PHY capability.
+
+## 2. Hardware and software environment
+
+### Laptop
+- Apple MacBook Pro 13-inch 2017, two Thunderbolt ports.
+- Model identifier: MacBookPro14,1.
+- CPU: Intel Core i5-7360U.
+- Wi-Fi: Broadcom BCM4350 PCIe.
+- PCI vendor/device: 14e4:43a3.
+- PCI subsystem: Apple 106b:0170.
+- Linux interface: wlan0.
+- Driver: brcmfmac.
+- OS: CachyOS / Arch-like Linux, x86_64.
+- Kernel observed during this investigation: 7.4.0-6-cachyos.
+- Matching source archive available locally: ~/Downloads/cachyos-7.4.0-5 (the package release 7.4.0-6-cachyos was understood to use that source release/tag).
+- Kernel headers are installed. The headers are sufficient for external modules, but the full source checkout is separate.
+
+### Access point and observed radio conditions
+- AP name observed: Keenetic-5623.
+- Band: 2.4 GHz.
+- Channel: 9 (2452 MHz).
+- Channel width observed in use: 20 MHz.
+- AP advertises HT20/HT40, WMM, two spatial streams, and RX MCS 0–15.
+- Client capability output also showed HT20/HT40, SGI, and MCS 0–15.
+- Signal observed around -34 to -42 dBm; station dump showed -39 dBm.
+- Channel busy/utilization counter observed: 96/255 (approximately 38% when interpreted as a fraction of 255).
+- User reports that router configuration is not available for modification.
+
+## 3. Current symptom and measurements
+
+Observed using iw:
+- iw dev wlan0 link repeatedly displayed RX bitrate around 6.0 Mbit/s and TX around 18 or 24 Mbit/s.
+- iw dev wlan0 station dump showed:
+  - authorized: yes
+  - authenticated: yes
+  - associated: yes
+  - WMM/WME: yes
+  - tx failed: 0
+  - signal: approximately -39 dBm
+  - tx bitrate: 18.0 Mbit/s
+  - rx bitrate: 6.0 Mbit/s
+
+Important interpretation:
+- These are rate values reported for recent/current traffic by the driver/firmware. They do not prove that HT is disabled and do not by themselves establish the maximum negotiated PHY rate.
+- The adapter and AP both advertise HT capabilities, so the next diagnostic step should inspect actual association request/response information and firmware/driver state, rather than infer HT negotiation from the instantaneous 6 Mbit/s RX value.
+- Strong signal and zero reported TX failures make a simple weak-signal explanation less convincing, but do not rule out interference, AP rate control, firmware behaviour, or other radio conditions.
+
+Other tests:
+- iw dev wlan0 set power_save off did not improve the reported rates.
+- Bluetooth-off test did not improve the reported rates.
+- roamoff=1 is already set in /etc/modprobe.d/brcmfmac-macbook.conf.
+- iw reg get showed global country RU while phy#0 showed country 99 (world/fallback). This should be investigated only if evidence ties regulatory state to the actual connection/channel behaviour.
+- A previous ping-to-gateway observation is not considered reliable evidence because the user's routing environment was not isolated; do not base this investigation on it.
+
+## 4. Current firmware and NVRAM state
+
+Stock upstream Linux firmware is restored and currently used.
+
+Files under /usr/lib/firmware/brcm/:
+- brcmfmac4350c2-pcie.bin.zst — compressed firmware, observed size 368402 bytes.
+- brcmfmac4350-pcie.bin.zst — generic alternative, observed size 367906 bytes.
+- brcmfmac4350-pcie.Apple Inc.-MacBookPro14,1.txt — model-specific NVRAM, 5155 bytes.
+- brcmfmac4350-pcie.txt — generic NVRAM, 5155 bytes.
+- Model-specific symlink:
+  brcmfmac4350c2-pcie.Apple Inc.-MacBookPro14,1.txt →
+  brcmfmac4350-pcie.Apple Inc.-MacBookPro14,1.txt
+
+Current model-specific NVRAM SHA-256:
+3534748e3002b261d9a762e6193151d6d6a96afe3a15e828740af609b5be250e
+
+Relevant NVRAM entries:
+- boardtype=0x0843
+- boardrev=0x1250
+- sromrev=17
+- vendid=0x14e4
+- devid=0x43dc
+- rxchain=3
+- txchain=3
+- aa2g=3
+- aa5g=3
+- mcsbw202gpo=0xcc654310
+- mcsbw402gpo=0xcc654310
+
+Firmware log:
+- Driver selects brcm/brcmfmac4350c2-pcie for chip BCM4350/5.
+- Firmware reports BCM4350/5 wl0, version 7.35.180.133, dated 2015-11-26, FWID 01-c45b39d6.
+- Firmware logs:
+  - no clm_blob available (err=-2), device may have limited channels available
+  - no txcap_blob available (err=-2)
+
+NVRAM provenance:
+- The file appears identical in content/size to the MacBookPro14,1 NVRAM from vrilutza/MacBookPro14.1.
+- That project's README attributes its NVRAM to an Apple firmware path named C-4355__s-C1/P-hawaii_M-YSBC_V-m__m-2.5.txt.
+- Treat this as a plausible Apple model-specific NVRAM, not proof that it is the exact factory calibration for this particular physical adapter.
+- The devid=0x43dc value differs from PCI device ID 0x43a3; do not assume these fields are meant to be identical.
+
+## 5. brcmfmac source-code findings
+
+The local source tree examined is:
+~/Downloads/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac/
+
+### Firmware selection
+- pcie.c declares both:
+  - BRCMF_FW_DEF(4350, "brcmfmac4350-pcie")
+  - BRCMF_FW_DEF(4350C, "brcmfmac4350c2-pcie")
+- Chip mapping selects brcmfmac4350c2-pcie for this BCM4350 revision.
+- The boot log confirms this path is selected. Therefore, the basic firmware-name mapping is not currently an open problem.
+
+### CLM/TXCAP request path
+- firmware.h defines BRCMF_FW_DEF and BRCMF_FW_CLM_DEF. The latter adds MODULE_FIRMWARE metadata for .clm_blob.
+- The PCIe path explicitly prepares four firmware names: .bin, .txt, .clm_blob, and .txcap_blob.
+- NVRAM, CLM, and TXCAP requests are marked optional in that path.
+- The generic firmware request code tries board-specific names when board information is available and can fall back to generic names for optional files.
+- brcmf_pcie_get_blob() exposes CLM/TXCAP data to the common code.
+- common.c handles clmload / txcapload processing and reports missing blobs.
+- Therefore, changing the macro from BRCMF_FW_DEF to BRCMF_FW_CLM_DEF alone is not a real fix: the PCIe request path already requests the optional blobs. The warnings indicate that no suitable blob was found at the paths tried.
+- Missing CLM explicitly produces a warning that channels may be limited. Missing TXCAP is also reported. Neither observation alone proves the low instantaneous 2.4 GHz RX/TX rates are caused by the missing files.
+
+### Association information path
+- In cfg80211.c, brcmf_get_assoc_ies() is around line 6468 in the examined source.
+- brcmf_bss_connect_done() is around line 6684.
+- The code gets association data using firmware iovars:
+  - assoc_info
+  - assoc_req_ies
+  - assoc_resp_ies
+- It then passes the request/response IEs to cfg80211 connect completion.
+- The existing path retrieves the IEs but is not, at that point, a direct parser/report of all HT capabilities and negotiated parameters.
+- This is a useful candidate for a small diagnostic patch or a safer read-only diagnostic mechanism: capture the actual association IEs and decode them outside the driver before changing rate-control behaviour.
+
+### Debugging configuration
+- Kernel config has CONFIG_BRCM_TRACING=y, CONFIG_BRCMDBG=y, CONFIG_DYNAMIC_DEBUG=y, CONFIG_DYNAMIC_DEBUG_CORE=y, and CONFIG_DEBUG_FS=y.
+- /sys/kernel/debug/dynamic_debug/control exists.
+- /sys/module/brcmfmac/parameters/debug is permission-restricted (mode 0600); read as root.
+- BRCMF_CONN_VAL is 0x00008000 (32768).
+- The parameter was set to 32768 in an earlier experiment, followed by a NetworkManager disconnect/reconnect attempt. That disrupted connectivity and Wi-Fi did not recover until reboot.
+- After reboot, sudo cat /sys/module/brcmfmac/parameters/debug returned 0.
+- Previous-boot logs showed brcmf_is_linkdown / brcmf_notify_connect_status Linkdown during the failed reconnect, but no confirmed firmware crash.
+- Do not repeat the disconnect/reconnect sequence as a routine diagnostic. If more logging is needed, prefer non-disruptive observation and capture before any state change.
+
+## 6. Apple macOS Monterey firmware investigation
+
+The user mounted a Monterey APFS system volume under /mnt/macos using apfs-fuse.
+
+### Files and kext
+- No obvious C-4350 Wi-Fi firmware directory or standalone BCM4350 Wi-Fi firmware was found under /usr/share/firmware/wifi.
+- Monterey's Wi-Fi CLM .clmb files found there were for C-4355, C-4364, C-4377, C-4378, and C-4387; no BCM4350-specific CLM file was found in that directory.
+- These files were identified:
+  - /mnt/macos/root/usr/share/firmware/bluetooth/BCM4350-Updater.hex
+  - /mnt/macos/root/usr/share/firmware/bluetooth/BCM4350-MiniDriver-uart.hex
+  They are Bluetooth firmware, not Wi-Fi firmware.
+- Kext:
+  /mnt/macos/root/System/Library/Extensions/IO80211FamilyLegacy.kext/Contents/PlugIns/AirPortBrcmNIC.kext
+- Executable:
+  .../Contents/MacOS/AirPortBrcmNIC
+- Info.plist matches PCI ID pci14e4,43a3, confirming that Apple's kext supports this PCI device.
+- version.plist showed bundle version 14.0 / 1400.1.1; Info.plist identified macOS 12.7.
+
+### Apple kext metadata
+Strings and symbol inspection found references to:
+- CLM DATA
+- clmload, clmload_status
+- txcapload, txcapload_status
+- txcapver, txcapconfig, txcapstate
+- ClmImport: 1.40.3
+
+Symbols in the Mach-O included:
+- _dlarray_4350pci around 0x5eb640 in __DATA,__data
+- _dlimagename_4350pci around 0x5eb5e0
+- _dlimagever_4350pci around 0x5eb60d
+- _dlimagedate_4350pci around 0x5eb620
+- _dlimagetag_4350pci around 0x5eb634
+- _active_cons_4350pci around 0x5eb63c
+- _clm_data around 0x5737c8 in __DATA,__const
+
+The _dlarray_4350pci metadata was interpreted as:
+- image name: 4350pci-bmac/err-assert-ag-nodis-aoe-ndoe-sr
+- version: 7.77.0.0
+- date: 2019/11/26 14:50:24
+- tag: Chdah^
+
+The _clm_data symbol appears to reference a table of pointers/structures inside the Mach-O; it has not been demonstrated to be a standalone CLM container that Linux brcmfmac can directly load.
+
+### Critical failed firmware experiment
+- A prior extraction produced a file named Apple_BCM4350_7.77.0.0_dlarray.bin, reportedly by taking bytes from around 0x5eb640 through 0x681da0.
+- The exact payload boundary and format were not validated.
+- The user installed this extracted file as /usr/lib/firmware/updates/brcm/brcmfmac4350c2-pcie.bin.
+- The driver crashed during load.
+- The test override was removed and stock firmware restored.
+- Never repeat this raw-image substitution. The Mach-O array may be an Apple-specific wrapper/container or may require a loader protocol not implemented by brcmfmac. It is not established as a drop-in Linux firmware binary.
+- The kext executable itself and Apple firmware binaries are proprietary; do not commit them to this public repository.
+
+Local filenames previously reported by the user:
+- ~/bcm4350-macos/AirPortBrcmNIC
+- ~/bcm4350-macos/Info.plist
+- ~/bcm4350-macos/version.plist
+
+Reported SHA-256 values:
+- AirPortBrcmNIC: 98c3c8a4d7288bdde60c2c970d4150191b4d9ad6ef798341bb5203363e10f7cb
+- Info.plist: 20e7c167453a838122dcfd5371a4b39f0df439502309ce70b2e3108afee879ed
+- version.plist: 8369e581a4c7624403509924d4f690ce372cc68a7e3f7714c6f8da61fc18636e
+
+Reported generated analysis artifacts (not independently validated as correct):
+- Apple_BCM4350_7.77.0.0_dlarray.bin
+- Apple_BCM4350_CLM_reference_dump.zip
+- Apple_BCM4350_extraction_report.txt
+
+Do not treat these extracted artifacts as verified firmware or a compatible CLM blob.
+
+## 7. Other files and provenance warnings
+
+A file named brcmfmac-bcm4350-assoc-ht-diagnostic.patch appeared among conversation attachments. Its contents and correctness have not yet been inspected. Do not assume it is a valid patch or that it was applied. Inspect the exact file before using it.
+
+A GitHub project that supplied the candidate NVRAM:
+- vrilutza/MacBookPro14.1
+- NVRAM file path: firmware/wifi/brcmfmac4350-pcie.Apple Inc.-MacBookPro14,1.txt
+- Treat it as a lead/provenance reference, not as authoritative proof that every calibration value is correct for this exact device.
+
+## 8. Experiments already performed
+
+| Experiment | Result | Interpretation |
+|---|---|---|
+| iw dev wlan0 set power_save off | No rate improvement | Power-save toggle did not explain the symptom in this test |
+| Bluetooth disabled | No rate improvement | Bluetooth coexistence was not the obvious cause in this test |
+| Set brcmfmac debug mask to 32768, then NetworkManager disconnect/reconnect | Connectivity disrupted; restored only after reboot | Do not repeat this disruptive sequence |
+| Apple extracted 7.77 image installed as raw .bin override | Driver crashed during load; override removed | Not a compatible drop-in image; do not retry |
+| Restore stock Linux firmware | Wi-Fi works again | Current baseline is stock firmware plus Apple model-specific NVRAM |
+| Enable/keep roamoff=1 | Already set | Not a new fix and no demonstrated rate improvement |
+
+## 9. Current evidence-based conclusions
+
+1. The Linux driver selects the expected brcmfmac4350c2-pcie firmware filename for this chip.
+2. The device associates successfully and advertises HT capability; WMM is active.
+3. iw currently reports low recent RX/TX rates, but the readings do not prove that HT negotiation failed.
+4. Stock firmware is operational. Apple extracted 7.77 payload is not a verified compatible image and previously crashed the driver.
+5. The missing CLM/TXCAP warnings are real, but their causal relationship to low 2.4 GHz link rates is unproven.
+6. The most useful next evidence is the actual association request/response IEs plus carefully captured driver/firmware state, without forcing a reconnect.
+7. No confirmed source-code fix has been implemented yet. No diagnostic patch has been validated or applied.
+
+## 10. Open questions
+
+- What HT capabilities are actually present in the association request and response IEs for the live connection?
+- Does the AP accept the client's HT capabilities as advertised, and what parameters are active after association?
+- Does the firmware expose useful rate-control, association, or PHY-status iovars that can be queried safely without disconnecting?
+- Which exact Apple loader routine interprets _dlarray_4350pci, and what format does that structure describe?
+- Can the Apple kext's BCM4350 payload be parsed into a genuine Broadcom firmware image, or is it tied to Apple's proprietary download protocol?
+- Is there an embedded CLM/TXCAP payload for BCM4350 in the kext, and if so, what is its representation and compatibility with Linux brcmfmac?
+- Does the missing CLM/TXCAP data affect only regulatory/channel/Tx-power capabilities, or is there a demonstrable relationship to this specific rate symptom?
+- Does the PHY country fallback (country 99) matter on the current 2.4 GHz channel? This must be established from evidence, not assumed.
+
+## 11. Next research plan
+
+### Priority 1 — capture association facts without disrupting Wi-Fi
+1. Inspect the exact brcmfmac-bcm4350-assoc-ht-diagnostic.patch attachment before use; verify its diff against the matching source tree and ensure it is read-only/diagnostic.
+2. Prefer capturing association IEs from an already established connection, using an available kernel/netlink interface or a minimal diagnostic patch that does not require a reconnect.
+3. Decode the request and response IEs and record HT capabilities, supported MCS set, channel width capability, SGI, WMM, and any relevant vendor IEs.
+4. Record multiple iw rate samples over time with traffic direction and timestamp, rather than treating one sample as a negotiated maximum.
+
+### Priority 2 — inspect firmware control/state
+1. Read the matching brcmfmac source around association, firmware iovars, rate reporting, CLM and TXCAP processing.
+2. Identify safe read-only iovars for firmware version, association state, chanspec, HT/VHT/HE capability and rate statistics.
+3. Capture current state before any experiment. Avoid disconnect/reconnect or module reload for routine collection.
+
+### Priority 3 — reverse-engineer the Apple firmware container
+1. Reopen the exact Mach-O and extraction report; confirm architecture, loadable sections, symbols, and file offsets.
+2. Find code references to _dlarray_4350pci and follow the code that parses the array and downloads its contents.
+3. Determine whether the array contains a Broadcom ROM/ucode image with an Apple wrapper, multiple chunks, or another proprietary structure.
+4. Inspect the _clm_data consumer and data structure before attempting any extraction.
+5. Compare any derived payload structure against the Linux firmware loader format and a known-good stock brcmfmac4350c2-pcie image.
+6. Do not test a candidate image on the live system until its format, boundaries, and compatibility have been validated offline.
+
+### Priority 4 — implement only evidence-backed changes
+- A driver patch should be small, reviewable, and based on a demonstrated problem.
+- First deliver diagnostics that expose real association/firmware facts.
+- Only then change firmware selection, NVRAM, CLM/TXCAP handling, or rate-control behaviour if the collected evidence supports it.
+- Keep a known-good stock-firmware recovery path.
+
+## 12. Update protocol for this file
+
+For each new session or significant finding:
+1. Read this file before continuing.
+2. Add a dated entry to the progress log below.
+3. Mark each claim as confirmed, observed, inferred, or unverified where ambiguity matters.
+4. Record exact commands/source paths and relevant output, but redact SSIDs, MAC addresses, BSSIDs, serial numbers, IP addresses, and other private identifiers.
+5. For each experiment, record what changed, what stayed the same, result, interpretation, and rollback.
+6. Keep failed experiments. Do not delete them merely because they did not solve the issue.
+7. Update the open questions and next steps when evidence changes.
+
+## 13. Progress log
+
+### 2026-12-29 — initial consolidated state
+- Created this research log from the investigation history.
+- Confirmed current baseline: Linux brcmfmac, stock brcmfmac4350c2-pcie firmware, Apple model-specific NVRAM, and successful association.
+- Consolidated source findings about firmware filename selection, optional CLM/TXCAP requests, and association IE retrieval.
+- Recorded the Apple Monterey kext investigation and the failed raw 7.77 image experiment so it is not repeated.
+- No confirmed fix yet; next priority is non-disruptive capture and decoding of association IEs.
