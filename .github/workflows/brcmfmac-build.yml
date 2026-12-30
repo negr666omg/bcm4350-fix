@@ -244,7 +244,7 @@ jobs:
           kernel_config_sha256=$(hash "$ABI_DIR/kernel.config")
           module_symvers_sha256=$(hash "$ABI_DIR/Module.symvers")
           include_config_auto_sha256=$(hash "$ABI_DIR/include-config-auto.conf")
-          include_config_kernel_release_sha256=$(hash "$ABI_DIR/include-config.kernel.release")
+          include_config_kernel_release_sha256=$(hash "$ABI_DIR/include-config-kernel.release")
           include_generated_autoconf_sha256=$(hash "$ABI_DIR/include-generated-autoconf.h")
           include_generated_utsrelease_sha256=$(hash "$ABI_DIR/include-generated-utsrelease.h")
           include_generated_bounds_sha256=$(hash "$ABI_DIR/include-generated-bounds.h")

@@ -747,3 +747,45 @@ Correction to procedure:
 - DRIVER-TESTING.md, README.md, PATCH-TESTING.md, CLEAN-START.md and AGENTS.md now distinguish the one-time hardware dump from the separate ABI-only snapshot.
 
 No Wi-Fi settings, firmware, kernel modules or router configuration were changed by this correction.
+
+
+## 20. Failed exact-ABI artifact: module loader rejected the struct size (2026-12-30)
+
+### User-side failure evidence
+
+- The user installed the Actions artifact from run `52749865615`, rebooted, found Wi-Fi unavailable, then rolled back to the stock driver and rebooted again.
+- From the failed boot (`journalctl -k -b -1`), the decisive line was:
+  ```text
+  [    3.749060] rotten-apple kernel: module brcmfmac: .gnu.linkonce.this_module section size must match the kernel's built struct module size at run time
+  ```
+- The line appears before any BCM4350 PCI probe, firmware request, or `brcmfmac 0000:...` initialization message. Thus the candidate was rejected by the generic Linux module loader before the driver could probe the PCI device or initialize firmware. This was not a NetworkManager failure and does not establish a Wi-Fi firmware problem.
+- The previous-boot NetworkManager excerpt showed its Wi-Fi plugin and radio state but no evidence that a wireless netdev had been registered by the rejected module.
+
+### Artifact and CI audit
+
+- Inspected the exact artifact ZIP `brcmfmac-a1708-7.4.0-6-cachyos-exact-abi-test` from Actions run `52749865615` (head `d7540e5f4bb5c430d2649e08e459970329ba4379`).
+- Its ELF section `.gnu.linkonce.this_module` is `0x4c0` = **1216 bytes**.
+- Its manifest reported `kernel_release=7.4.0-6-cachyos`, matching vermagic, zero unresolved MODPOST symbols, and the expected WCC srcversion. Those checks did not verify `sizeof(struct module)`.
+- Linux `kernel/module/main.c` explicitly rejects a module when the ELF `.gnu.linkonce.this_module` section size differs from the running kernel's `sizeof(struct module)`: https://github.com/torvalds/linux/blob/master/kernel/module/main.c
+- Therefore the *failure mechanism* is confirmed: the module's encoded `struct module` size did not equal the running kernel's. The exact upstream/config/build input that caused the size difference is **not yet identified**. Do not claim that a particular Kconfig option or source ref is the root cause until the stock module has been measured.
+
+### RANDSTRUCT hypothesis checked and rejected
+
+- The user inspected the current kernel config and reported `CONFIG_RANDSTRUCT_NONE=y` and `# CONFIG_RANDSTRUCT_FULL is not set`.
+- The absent `scripts/basic/randstruct.seed` and `include/generated/randomize_layout_hash.h` are expected with RANDSTRUCT disabled. This evidence does not support RANDSTRUCT as the cause.
+- Do not add a generated seed or guess a RANDSTRUCT seed to work around the loader error.
+
+### Build-pipeline correction
+
+- Added `scripts/module-struct-size.sh` to read the byte size of exactly one `.gnu.linkonce.this_module` ELF section.
+- Updated `scripts/publish-kernel-abi.sh` to verify that the loaded core `brcmfmac` matches the package-owned module on disk, extract the package module temporarily, record its section size and srcversion, and publish only those fingerprints (not the module binary).
+- Updated `.github/workflows/brcmfmac-build.yml` to compile the unpatched CachyOS source first and require its core srcversion, vermagic, WCC srcversion and struct-section size to match the laptop's stock-module evidence. It then applies the diagnostic patches, rebuilds, and requires the patched module's struct-section size to remain identical.
+- Updated `scripts/install-brcmfmac-test.sh` to accept only artifact format 2, verify the installed stock core module's srcversion and section size against the manifest, verify the currently loaded stock module's srcversion, and reject a candidate whose struct-section size differs. This check occurs before any write to `updates/`.
+- Old artifact format 1, including the already-failed 1216-byte candidate, is now obsolete and must not be reinstalled.
+- Code commit: `74ab6821d31dc25d8515858e69530dbf78865ef4` (`Guard brcmfmac builds with stock struct-size baseline`). The existing ABI snapshot predates the new fields; publish a new ABI-only snapshot with the updated script after pulling. Do not rerun `megadump.sh`.
+
+### Current state and unresolved work
+
+- Stock `brcmfmac` is restored and active after rollback/reboot. No current test module is installed.
+- The stock package's actual `.gnu.linkonce.this_module` size has not yet been measured in this investigation. The updated ABI-only publisher will collect it and the CI unpatched-baseline compile will show whether the checked source/config reproduces the laptop's stock module.
+- The driver patch set is still diagnostic/reporting-only. It does not force HT40/MCS and has not demonstrated a throughput improvement.

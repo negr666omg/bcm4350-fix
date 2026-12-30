@@ -159,3 +159,38 @@ An Arch user on MacBookPro14,1 reported the same firmware version (7.35.180.133)
 - Do not bundle third-party firmware, extracted Apple payloads, compiled kernel modules or external driver sources into this repository.
 - The root `AirPortBrcmNIC` file is user-supplied and intentionally retained for analysis. Never delete or overwrite it.
 - Do not install a third-party DKMS package or firmware patch merely because it mentions BCM4350.
+
+
+## 10. Follow-up research — link-rate diagnosis, NVRAM semantics and driver alternatives (2026-12-30)
+
+### Native driver versus supposed alternatives
+
+- The Linux Wireless Broadcom driver matrix explicitly lists BCM4350 PCI ID `14e4:43a3` under **brcmfmac PCIe**, not brcmsmac: https://wireless.docs.kernel.org/en/latest/en/users/drivers/brcm80211.html
+- The original Linux BCM4350 PCIe support was added to brcmfmac by Hante Meuleman in commit `e3c92cb2eea395c9fbec7ceb678626565cbac0fe` (2015): https://github.com/torvalds/linux/commit/e3c92cb2eea395c9fbec7ceb678626565cbac0fe
+- `brcmsmac` is a SoftMAC implementation for a different set of older devices; it is not an alternate BCM4350 PCIe driver. The proprietary legacy `wl` / Broadcom-STA driver ID lists checked for this review do not include `14e4:43a3`: https://wiki.debian.org/wl and https://www.slackbuilds.org/repository/15.0/network/broadcom-wl/
+- A 2026 Omarchy issue records the legacy `wl` driver failing to initialize on a BCM4350 Mac and removal restoring `brcmfmac`. It is one community report, but agrees with the unsupported PCI-ID lists: https://github.com/omacom/omarchy/issues/8810
+- Conclusion: do not switch this A1708 to `brcmsmac` or `wl`. There is no verified, production-ready Linux replacement driver for this PCI device. Keep the investigation on upstream `brcmfmac`.
+
+### NVRAM rate-power fields are not an MCS allow-list
+
+- This laptop's recorded NVRAM contains `mcsbw202gpo=0xcc654310` and `mcsbw402gpo=0xcc654310`.
+- Broadcom/Cypress/Infineon NVRAM documentation describes `mcsbw202gpo` as per-rate **transmit-power back-off** for HT20 MCS rates 0–7 in 2.4 GHz, with one nibble per rate and 0.5 dB steps. The analogous `mcsbw402gpo` field is for HT40. Reference: Infineon AN214807, “OTP Programming and NVRAM Development in SDIO Mode”, https://www.infineon.com/assets/row/public/documents/30/42/infineon-an214807-otp-programming-and-nvram-development-in-sdio-mode-applicationnotes-en.pdf
+- These names do not describe an MCS enable/disable bitmap or a maximum-rate cap. They are calibrated power offsets; they can influence transmit power per rate and may indirectly affect rate adaptation, but they do not themselves define which MCS modes the firmware may use.
+- Do not edit these values or copy values from another board. Their exact interpretation and calibration are board/firmware-specific; the generic NVRAM document is semantic guidance, not authority to change this A1708's calibration.
+
+### Why the displayed 6/24 Mbit/s is not yet a diagnosis
+
+- The BCM4350 path is FullMAC: firmware owns association/rate control. Linux reports station information supplied by firmware.
+- STA_INFO v7 contains `tx_rspec` and `rx_rspec`, but the checked upstream Linux driver still populates cfg80211's rate display from legacy `tx_rate` / `rx_rate` fields. The diagnostic patch is intended to expose the v7 ratespec rather than force a new rate.
+- Therefore `iw` showing 6 Mbit/s RX and 18–24 Mbit/s TX on the unpatched driver is not sufficient proof that the associated PHY is operating in legacy mode. The correct next evidence is decoded v7 ratespec (encoding, MCS, NSS, bandwidth and GI) plus the association request/response HT/VHT IEs.
+- The current live association was on channel 9 / 2452 MHz with a 20 MHz channel definition and strong RSSI around -33 dBm. This makes weak signal an unlikely primary explanation, but 2.4 GHz airtime contention and AP/firmware rate control remain possible. A 20 MHz association also has a lower maximum PHY rate than a 40 MHz association; it does not, by itself, explain single-digit application throughput.
+- A separate same-model Reddit report records the same 2015 firmware and missing CLM/TXCAP warnings but substantially higher 5 GHz link and test rates than the single-digit values seen here. It is an anecdotal comparison under different conditions, not a controlled benchmark: https://www.reddit.com/r/linux_on_mac/comments/1nd9zay/broadcom_bcm4350_on_macbookpro141_missing/
+- The report reinforces that missing optional CLM/TXCAP files are not proven to be the cause of every low-throughput symptom. CLM primarily affects regulatory/channel availability; TXCAP and per-rate power data deserve investigation only with measurements that correlate them to the affected direction/band.
+
+### Research priorities after the loader-ABI fix
+
+1. Obtain valid module loading first; the previous candidate was rejected by the kernel module loader before BCM4350 probe or firmware startup.
+2. With the corrected, guarded test build, decode STA_INFO v7 `tx_rspec` / `rx_rspec` and the already established association IEs. Keep this reporting-only until the true PHY mode is known.
+3. Collect the firmware's retry and packet counters under a short, controlled transfer, and correlate them with signal, channel width and actual application throughput.
+4. Only then decide whether the limiting factor is legacy-rate negotiation, HT MCS/NSS selection, 20 MHz width, interference/airtime, firmware rate control, or a transmit-power/calibration issue.
+5. Keep firmware, NVRAM and router settings unchanged during this measurement phase. No replacement firmware or driver has been validated for this exact board.

@@ -582,3 +582,25 @@ Use the root `./megadump.sh` as the routine collection/publish entry point. It d
 ## 2026-12-30 — correction to workspace status
 
 A later note above said the local working directories had been deleted by the user. That was true only for an earlier point in the chat and is stale for the current workspace. The user subsequently moved the existing CachyOS source tree to ~/bcm4350-fix/cachyos-7.4.0-5. The canonical repository/workspace is ~/bcm4350-fix, and the source tree is present there as a Git-ignored directory. Do not reclone or redownload it; check the user's current filesystem state before assuming otherwise.
+
+
+## 2026-12-30 — speed diagnosis, NVRAM power tables and module-loader ABI
+
+### NVRAM rate fields
+
+- The A1708 NVRAM snapshot contains `mcsbw202gpo=0xcc654310` and `mcsbw402gpo=0xcc654310`.
+- The matching Broadcom/Cypress NVRAM naming convention describes `mcsbw202gpo` as per-rate transmit-power back-off for 2.4 GHz HT20 MCS0–MCS7, one nibble per rate in 0.5 dB steps; `mcsbw402gpo` is the analogous HT40 table. Source: Infineon AN214807, https://www.infineon.com/assets/row/public/documents/30/42/infineon-an214807-otp-programming-and-nvram-development-in-sdio-mode-applicationnotes-en.pdf
+- These are transmit-power calibration fields, not an MCS allow-list or rate mask. They may affect transmit power at individual rates and therefore may influence rate adaptation indirectly, but they do not directly cap the set of supported MCS modes. Do not modify the board calibration based on this interpretation.
+
+### FullMAC and rates
+
+- BCM4350 over PCIe is supported by Linux `brcmfmac` FullMAC; the firmware controls association and rate selection. `brcmsmac` is not a BCM4350 PCIe alternative, and legacy Broadcom-STA `wl` support lists do not include PCI ID `14e4:43a3`.
+- The current host driver's legacy STA_INFO rate fields are insufficient to establish the actual HT/VHT PHY rate. The firmware STA_INFO v7 `tx_rspec` / `rx_rspec` fields plus association IEs are the evidence target.
+- For the observed association, record: band/frequency, actual channel width, MCS, NSS, encoding (legacy/HT/VHT), guard interval, TX retries/failures and application goodput in each direction. The current snapshot is 2.4 GHz channel 9 / 2452 MHz, 20 MHz width, RSSI about -33 dBm; weak signal is not the leading hypothesis, but airtime contention/rate control are not excluded.
+
+### Module-loader rejection and new build gate
+
+- The user's failed candidate was rejected by the Linux module loader because its `.gnu.linkonce.this_module` section size did not equal the running kernel's `sizeof(struct module)`. The rejected artifact's section was 1216 bytes. This check happens before PCI probe/firmware startup.
+- `CONFIG_RANDSTRUCT_NONE=y` was observed; missing RANDSTRUCT seed/hash files are expected with randomization disabled and do not explain this error.
+- The new build path now fingerprints the package-owned stock module section size, proves that an unpatched source build reproduces stock core srcversion and section size, and requires the patched module to keep the same section size. The installer independently compares candidate and stock module sizes before installing.
+- Until a new ABI snapshot and CI baseline pass, do not build/install another candidate. The existing failed artifact is format 1 and must remain retired.

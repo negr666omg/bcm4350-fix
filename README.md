@@ -65,7 +65,7 @@ These are diagnostic/reporting changes. They do **not** force HT40/MCS, change f
 
 The previous GitHub Actions artifacts named brcmfmac-cachyos-7.4-build are compile-only smoke tests. Their recorded logs show missing Module.symvers, more than 225 unresolved-symbol warnings and a vermagic that does not match the laptop. Do not install them.
 
-The initial mega-dump already provides the hardware and driver baseline. A separate one-time scripts/publish-kernel-abi.sh captures only the current kernel's .config, Module.symvers and normalized generated Kbuild headers, without repeating hardware collection. GitHub Actions reuses this ABI snapshot for subsequent source builds. The job fails closed if the bundle is missing, MODPOST reports unresolved symbols, the built vermagic differs, or the built WCC srcversion differs from the installed WCC baseline.
+The initial mega-dump already provides the hardware and driver baseline. A separate one-time scripts/publish-kernel-abi.sh captures only the current kernel's .config, Module.symvers and normalized generated Kbuild headers, without repeating hardware collection. GitHub Actions reuses this ABI snapshot for subsequent source builds. The job fails closed if the bundle is missing or MODPOST reports unresolved symbols. It first compiles the **unpatched** CachyOS source and requires the stock core srcversion, vermagic, WCC srcversion, and `.gnu.linkonce.this_module` size to match the installed stock module; it then checks that the patched module preserves that exact runtime struct size. The installer repeats the stock/candidate section-size check before writing an override. The ABI snapshot contains module fingerprints only, never the stock binary.
 
 After the ABI-only snapshot is pushed and the exact-ABI job succeeds, download its artifact ZIP and follow DRIVER-TESTING.md. The only supported install/rollback paths are:
 
@@ -73,7 +73,7 @@ After the ABI-only snapshot is pushed and the exact-ABI job succeeds, download i
 - scripts/check-brcmfmac-runtime.sh — read-only post-reboot module, station and kernel-log check.
 - scripts/rollback-stock-brcmfmac.sh — removes only this project's marked override; the stock package module remains untouched.
 
-No CI artifact proves runtime stability or guarantees higher throughput. The maintained driver patches currently improve observability rather than force a faster PHY mode.
+The previously failed artifact format 1 is retired and must not be installed. New test artifacts require format 2 and the stock struct-size baseline. No CI artifact proves runtime stability or guarantees higher throughput. The maintained driver patches currently improve observability rather than force a faster PHY mode.
 
 
 ## Test-driver procedure

@@ -15,7 +15,7 @@ git pull --ff-only origin dev/bcm4350-investigation
 ./scripts/publish-kernel-abi.sh
 ```
 
-This small read-only script captures only the running kernel .config, Module.symvers, generated Kbuild headers, vermagic and installed WCC module identity. It does not repeat DMI/PCIe/hardware inventory, query Wi-Fi, scan networks or collect kernel logs.
+This script captures only the running kernel .config, Module.symvers, generated Kbuild headers, stock core/WCC module identities, and the stock package module's `.gnu.linkonce.this_module` section size. It verifies that the loaded core module matches the package-owned module on disk. It does not publish the module binary or repeat hardware collection. It does not repeat DMI/PCIe/hardware inventory, query Wi-Fi, scan networks or collect kernel logs.
 
 The resulting reports/kernel-abi-*.tar.gz is reused by every subsequent GitHub Actions patch build. Run this ABI-only capture again only after installing/updating the kernel or changing its build configuration, headers or symbol table.
 
@@ -41,7 +41,7 @@ cd ~/bcm4350-fix
 ./scripts/install-brcmfmac-test.sh ~/Downloads/<artifact-zip>.zip
 ```
 
-The script automatically requests sudo. It extracts only the expected files and checks artifact checksums, the installable manifest, exact running kernel release and full vermagic, local .config/Module.symvers/generated-header hashes, and the installed brcmfmac_wcc srcversion.
+The script automatically requests sudo. It accepts artifact format 2 only. It checks checksums, exact kernel release/vermagic, local config/symbol/header hashes, WCC srcversion, the package-owned stock core srcversion, the currently loaded stock core, and equality of the stock and candidate `.gnu.linkonce.this_module` section sizes. It aborts before writing anything if any check differs. Old format-1 artifacts are rejected.
 
 It writes only /usr/lib/modules/<kernel>/updates/brcmfmac.ko. The distro's package-owned stock kernel/.../brcmfmac.ko.zst is never overwritten. The currently running driver is not unloaded or replaced.
 
@@ -85,3 +85,14 @@ cd ~/bcm4350-fix
 ```
 
 The script operates only on that kernel's module tree, checks the ownership marker, runs depmod for that release, and confirms that the package-owned module is selected. It does not alter the currently running kernel's loaded module.
+
+
+## ABI failure history
+
+The format-1 artifact from Actions run 52749865615 failed before PCI/firmware probe with:
+
+```text
+module brcmfmac: .gnu.linkonce.this_module section size must match the kernel's built struct module size at run time
+```
+
+Its section measured 1216 bytes. The exact source/config difference is not yet known. The updated publisher and workflow add a stock-module-size fingerprint and an unpatched-source reproducibility gate. Do not install the old artifact again. After pulling the updated project, publish a new ABI-only snapshot; do not run the hardware mega-dump again.

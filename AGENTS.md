@@ -110,3 +110,13 @@ These results validate the CI workflows, **not** a runtime fix or an installable
 - The hardware mega-dump is a one-time A1708 hardware/firmware/kernel inventory; do not ask the user to repeat it for source or driver changes.
 - The exact build ABI is captured separately, once per installed kernel/build configuration, by scripts/publish-kernel-abi.sh. GitHub Actions reuses that archive for later patch builds. Recapture only after kernel/config/Module.symvers/generated-header changes.
 - A successful CI build is not a runtime test. Follow DRIVER-TESTING.md, then collect runtime checks and a controlled throughput comparison. Never promise that reporting patches alone improve throughput.
+
+
+## BCM4350-specific loader ABI gate (2026-12-30)
+
+- A prior exact-vermagic candidate was rejected before device probe because `.gnu.linkonce.this_module` had a different size from the running kernel's `struct module`. The artifact's section was 1216 bytes; the actual stock size is now a required input, not a guess.
+- RANDSTRUCT was checked and excluded for this kernel: `CONFIG_RANDSTRUCT_NONE=y`; missing seed/hash files are expected when RANDSTRUCT is disabled.
+- Never install artifact format 1 or any artifact built before the stock struct-size gate.
+- The current workflow must compile the unpatched CachyOS source first and match stock core `srcversion`, `vermagic`, WCC `srcversion`, and `.gnu.linkonce.this_module` size. After patches, the same struct-section size must still match.
+- The ABI publisher captures only stock module fingerprints and temporary decompression output; it must not publish the module binary. The installer repeats the stock/candidate size check before writing an override.
+- A successful CI job still does not prove runtime stability or improved throughput. Keep the stock driver active until the new gates pass and use the guarded installer/rollback only.

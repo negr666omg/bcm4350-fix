@@ -42,12 +42,14 @@ These patches improve observability. They do not force HT40/MCS, change firmware
 
 - .github/workflows/patch-compat.yml checks the maintained patches against selected CachyOS, mainline, stable and LTS source refs.
 - .github/workflows/brcmfmac-build.yml creates an A1708 test module only when a published reports/kernel-abi-*.tar.gz snapshot contains the exact kernel .config, Module.symvers and generated-header bundle.
-- The job runs MODPOST strictly (no KBUILD_MODPOST_WARN=1) and creates an installable candidate only after it verifies zero unresolved-symbol warnings, exact vermagic, and a built WCC srcversion equal to the installed WCC baseline.
+- The job runs MODPOST strictly (no KBUILD_MODPOST_WARN=1). Before applying project patches, it builds the unpatched CachyOS source and requires exact stock core srcversion, vermagic, WCC srcversion and `.gnu.linkonce.this_module` size. It then builds the patched driver and requires the same module-structure size as the running stock kernel.
 - If the required ABI evidence is missing, the workflow skips packaging. Publish it once with scripts/publish-kernel-abi.sh; do not rerun the hardware mega-dump. The workflow must never fall back to the old compile-only build.
 
 Older artifacts named brcmfmac-cachyos-7.4-build are not installable: the recorded CI run had no Module.symvers, used KBUILD_MODPOST_WARN=1, suppressed more than 225 unresolved-symbol warnings, and produced vermagic 7.4.0-ga91cac057a7b-dirty, not the laptop's 7.4.0-6-cachyos.
 
-The only supported test-install path is scripts/install-brcmfmac-test.sh. It checks the artifact checksum and exact local kernel build fingerprints before placing the module in updates/; it never replaces the package-owned stock file. Use scripts/rollback-stock-brcmfmac.sh to remove only the project-managed override and return module selection to the package driver. Reboot is required to activate either selection.
+The only supported test-install path is scripts/install-brcmfmac-test.sh. It accepts artifact format 2 only, verifies the package-owned stock module and the loaded stock driver's srcversion, compares the stock and candidate `.gnu.linkonce.this_module` section sizes, and checks the artifact checksum/local kernel fingerprints before placing the module in updates/; it never replaces the package-owned stock file. Use scripts/rollback-stock-brcmfmac.sh to remove only the project-managed override and return module selection to the package driver. Reboot is required to activate either selection.
+
+The old artifact from run 52749865615 was rejected by the kernel because its `.gnu.linkonce.this_module` section was 1216 bytes and did not match runtime `sizeof(struct module)`. The exact root cause is not yet known. RANDSTRUCT is not the cause indicated by current evidence (`CONFIG_RANDSTRUCT_NONE=y`). Never reinstall the old format-1 artifact.
 
 The current driver changes are diagnostic: STA_INFO v7 ratespec decoding, association HT IE logging, firmware-asset logging and retry reporting. They do not force HT40/MCS or promise increased throughput. A successful CI build is not a runtime test.
 
