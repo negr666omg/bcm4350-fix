@@ -13,24 +13,22 @@ Maintained diagnostic patches:
 
 These patches improve reporting and diagnosis. They do **not** force HT40/MCS, change firmware rate control, increase transmit power, replace firmware, or guarantee more throughput.
 
-## One-command workflows
+## One-command workflow
 
-Run a single read-only diagnostic capture:
-
-```bash
-bash "$HOME/src/bcm4350-fix/scripts/collect-brcmfmac-diagnostics.sh"
-```
-
-It collects the PCIe link, driver and firmware provenance, station/rate/retry information (where available), PHY/survey data, ethtool stats, msgbuf flow-ring stats and relevant current-boot kernel messages. It redacts MAC addresses and SSID-bearing lines and does not change module, network or firmware state.
-
-Build the patched driver against the exact currently running CachyOS kernel:
+For the currently inspected MacBook (kernel `7.4.0-6-cachyos` and the existing CachyOS source tree), run:
 
 ```bash
 git -C "$HOME/src/bcm4350-fix" pull --ff-only &&
-bash "$HOME/src/bcm4350-fix/scripts/build-local-brcmfmac.sh"
+bash "$HOME/src/bcm4350-fix/scripts/run-investigation.sh"
 ```
 
-The build helper is intentionally restricted to kernel `7.4.0-6-cachyos`, requires the exact local kernel build tree and `Module.symvers`, backs up prior test modules, applies the TX-retry patch idempotently and validates MODPOST/vermagic. It creates local `.ko` files only; **it never installs, loads, unloads, replaces or reboots**.
+This single runner first collects the read-only baseline (PCIe link, module/firmware provenance, station/PHY/survey data, ethtool counters, msgbuf flow-ring state and current-boot kernel messages), then builds the patched driver against the exact local kernel build tree. It bundles the redacted diagnostic report and build log into one archive under `$HOME/bcm4350-investigation-*.tar.gz`.
+
+The collector redacts MAC addresses and SSID-bearing lines. The build helper requires the local kernel's `Module.symvers`, backs up earlier test modules, applies the TX-retry patch idempotently and validates MODPOST/vermagic. The workflow creates local `.ko` files only; **it never installs, loads, unloads, replaces or reboots**. It refuses to run against any kernel other than `7.4.0-6-cachyos`.
+
+The two individual helpers remain available:
+- `scripts/collect-brcmfmac-diagnostics.sh` — baseline capture only.
+- `scripts/build-local-brcmfmac.sh` — exact-kernel compile only.
 
 ## CI evidence and limits
 
