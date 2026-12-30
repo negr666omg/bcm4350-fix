@@ -58,10 +58,11 @@ jobs:
             "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
           git -C linux apply \
             "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
-          git -C linux apply --check \
-            "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
-          git -C linux apply \
-            "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
+          MODDIR="$GITHUB_WORKSPACE/linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+          patch --dry-run -p7 -d "$MODDIR" \
+            < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
+          patch -p7 -d "$MODDIR" \
+            < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
 
       - name: Configure kernel headers for brcmfmac
         run: |
