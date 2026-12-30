@@ -584,3 +584,51 @@ All new Wi-Fi-fix scripts, patches, investigation notes, generated reports, logs
 
 The root `megadump.sh` is the canonical one-command workflow. It runs the read-only collector and publishes only the generated sanitized archive. It does not compile locally or modify the active driver. The previous `run-investigation.sh` name is retained as a safe alias to this flow. Local compilation is disabled by default.
 
+
+
+## 14. Mega-dump review — 2026-12-30 11:23:38 UTC
+
+Archive: `reports/a1708-megadump-20261230-062338.tar.gz` (509,876 bytes; `report.txt` 95,235 bytes). The collector ran immediately before publication commit `730093fe099b5a9f92b1cef2684c494631de0101`, so its workspace HEAD field correctly records the prior commit `dc5e8288c67670c5591d4dbf461a4ac125260fd5`.
+
+### Hardware, kernel and loaded modules
+
+- Apple MacBookPro14,1, Broadcom BCM4350 revision 05, PCI `14e4:43a3`, Apple subsystem `106b:0170`, BDF `0000:02:00.0`.
+- Kernel `7.4.0-6-cachyos`; matching headers and full `Module.symvers` were readable. Kernel compiler is Clang/LLVM 23.1.7; `CONFIG_MODVERSIONS` is disabled.
+- The running/installed stock `brcmfmac` core has srcversion `099C962907CEF43231D3E4D`. The loaded/installed WCC module has srcversion `48FEB72B5C763DD2CF59B61`.
+- A separate local `brcmfmac.ko` exists in the source tree: SHA256 `190852a5c679cfd87557b45bd9f3bf73c6ea9a8453da737c7d6fa014b7b73d40`, srcversion `2DA193E264D74A10EA93EF7`, vermagic `7.4.0-6-cachyos SMP preempt mod_unload`. The local WCC KO has srcversion `48FEB72B5C763DD2CF59B61`. These files were only observed; the collector did not build them, and neither proves a runtime test. The stock core remained loaded during this snapshot.
+
+### Current association and reporting limitations
+
+- `wlan0` is associated on 2.4 GHz channel 9 / 2452 MHz with reported signal `-42 dBm`.
+- The **current client channel width is 20 MHz** (`iw dev wlan0 info`). The cached AP beacon advertises HT20/HT40 and HT Operation says secondary channel above. AP capability does not prove that the station negotiated HT40.
+- `iw` reports RX 6 Mbit/s and TX 24 Mbit/s, but the loaded stock core lacks the local STA_INFO v7 ratespec decoder. Treat these as legacy-field output, not proof of actual PHY mode/MCS.
+- Station counters: 226,399,215 RX bytes / 392,474 packets; 76,783,822 TX bytes / 121,753 packets; `tx failed: 2`. Interface counters showed 287 RX drops and zero RX errors. These are cumulative counters, not a rate measurement.
+- `iw dev wlan0 survey dump` returned no data; `ethtool -S wlan0` reported no statistics; debugfs ieee80211 was unavailable. The dump therefore cannot quantify airtime contention or actual retry rate.
+- The cached associated-BSS record was old (last seen roughly 3.8 hours before collection). Its BSS-load/channel-utilization field is not a live RF measurement.
+
+### Firmware, regulatory and PCIe observations
+
+- Driver selected `brcm/brcmfmac4350c2-pcie`; firmware reports version `7.35.180.133`, FWID `01-c45b39d6`.
+- Kernel logs report no optional CLM blob and no optional TXCAP blob (`err=-2`). Their effect on the current 2.4-GHz throughput is **not established**.
+- The PHY regulatory view reports country `99` and all listed 5-GHz channels disabled; the global regulatory domain reports `RU`. This is a separate observed channel-availability issue to research. Do not assume it explains the 2.4-GHz throughput symptom.
+- PCIe link is 2.5 GT/s x1 (current and maximum as reported). AER status bits are clear; no current-boot brcmfmac DMA/AER error was present in the filtered log.
+- Bluetooth was off. Power save was on in this snapshot; an earlier explicit power-save-off test did not materially improve throughput.
+
+### Source and local build evidence
+
+The source hashes in the archive show that the repo-local `cachyos-7.4.0-5` source includes:
+- `BRCMF_RSPEC_ENCODING_MASK 0x03000000`, `brcmf_rspec_to_rate_info()` and `brcmf_sta_info_get_rate()`;
+- TX retry extraction into `sinfo->tx_retries`;
+- `brcmf_log_assoc_ht_ies()` and request/response logging calls.
+
+The module currently running is still stock, so those source changes are not active at runtime. Verify the actual patch content and local KO provenance before planning any module test. Do not reapply patches blindly.
+
+### Collector bug discovered
+
+The collector ran `git -C "$SOURCE_ROOT" status/log` even though `cachyos-7.4.0-5` is not its own Git checkout. Git walked up to `~/bcm4350-fix/.git` and printed the parent workspace's branch/commit as if it described the kernel source. This is misleading. A follow-up change checks for `$SOURCE_ROOT/.git` first and only reports source Git metadata when that marker exists; otherwise it explicitly says the source tree is not an independent Git checkout.
+
+### Interpretation and next steps
+
+Observed facts: strong signal, 20-MHz association, HT capability advertised by both sides, legacy-looking rate display from stock brcmfmac, very limited counters, missing optional CLM/TXCAP, and no current-boot PCIe/DMA failure. Plausible leads include channel width/association negotiation, RF airtime/interference and firmware/regulatory behaviour. None is proven as the throughput root cause.
+
+Next: validate the local module/patch provenance, then design a controlled way to obtain actual HT rates and association IEs plus useful retry/airtime counters. Keep the stock module active until a user-approved, reversible test is fully prepared. Do not change firmware, NVRAM, regulatory country or router configuration based only on this dump.
