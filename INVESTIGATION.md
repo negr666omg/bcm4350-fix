@@ -360,3 +360,63 @@ BSS 50:ff:20:bd:e5:67(on wlan0) -- associated
 - The AP's 40 MHz secondary channel overlaps a broad portion of the already crowded 2.4 GHz band. This supports RF contention/overlap as a plausible contributor, but does not yet prove it is the throughput bottleneck.
 - The beacon's Supported Rates include legacy rates; that is normal and does not mean an associated client is limited to legacy mode.
 - Need still inspect the client's association request and AP association response HT IEs. If request has no HT Capabilities, investigate client driver/firmware association setup. If both contain HT and AP Operation says 40 MHz, the v7 ratespec will distinguish negotiated 20/40 MHz and MCS/NSS.
+
+
+## 14. External-module build failure — 2026-12-30
+
+The user ran:
+
+```bash
+KVER=$(uname -r)
+KDIR="/usr/lib/modules/$KVER/build"
+SRC="$HOME/Downloads/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+make -C "$KDIR" M="$SRC" modules -j"$(nproc)"
+```
+
+Patch presence was confirmed:
+```text
+6583:static void brcmf_log_assoc_ht_ies(const char *frame, const u8 *ies,
+6705: brcmf_log_assoc_ht_ies("request", ...)
+6707: brcmf_log_assoc_ht_ies("response", ...)
+```
+
+Kernel config:
+```text
+CONFIG_BRCMUTIL=m
+CONFIG_BRCMFMAC=m
+CONFIG_BRCMFMAC_PROTO_BCDC=y
+CONFIG_BRCMFMAC_PROTO_MSGBUF=y
+CONFIG_BRCMFMAC_SDIO=y
+CONFIG_BRCMFMAC_USB=y
+CONFIG_BRCMFMAC_PCIE=y
+```
+
+Build output identifies kernel compiler as:
+`clang version 23.1.7`
+
+But the external module command selected:
+`gcc (GCC) 16.2.1 20261122`
+
+GCC rejected the kernel's Clang-specific flags, including:
+`-fms-anonymous-structs`, `-mstack-alignment=8`, `-mretpoline-external-thunk`, `-fexperimental-late-parse-attributes`, `-mllvm`, `-fsplit-lto-unit`, `-fdebug-info-for-profiling`, and `-improved-fs-discriminator=true`.
+
+Exact first errors:
+```text
+warning: the compiler differs from the one used to build the kernel
+the kernel was built by: clang version 23.1.7
+You are using: gcc (GCC) 16.2.1 20261122
+gcc: error: unrecognized command-line option '-fms-anonymous-structs'
+gcc: error: unrecognized command-line option '-mstack-alignment=8'
+gcc: error: unrecognized command-line option '-mretpoline-external-thunk'
+gcc: error: unrecognized command-line option '-fexperimental-late-parse-attributes'
+gcc: error: unrecognized command-line option '-mllvm'
+gcc: error: unrecognized command-line option '-fsplit-lto-unit'
+gcc: error: unrecognized command-line option '-fdebug-info-for-profiling'
+gcc: error: unrecognized command-line option '-improved-fs-discriminator=true'
+```
+
+Conclusion:
+- This is a toolchain-selection failure, not a C compilation diagnostic and not evidence of a source/patch defect.
+- No module was produced by this failed invocation; no install, module replacement, reload or reboot was performed.
+- Next: inspect the available Clang/LLVM executable names and versions. Kernel build used Clang 23.1.7. Use Kbuild's documented `LLVM=1` or versioned `LLVM=-23` only after confirming the corresponding Clang and LLVM utilities are present and in PATH. Do not retry with GCC or install any module yet.
+- Kernel documentation for external Kbuild LLVM selection: `make LLVM=1`; version suffix supported via `LLVM=-23`. See https://www.kernel.org/doc/html/next/kbuild/llvm.html.
