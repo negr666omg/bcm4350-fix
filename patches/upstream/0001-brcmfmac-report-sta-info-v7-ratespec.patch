@@ -18,11 +18,10 @@ association, rate control, transmit power, or regulatory behaviour.
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
-@@ -3177,4 +3177,97 @@
+@@ -3177,3 +3177,96 @@
  	return 0;
  }
  
- static s32
 +#define BRCMF_RSPEC_RATE_MASK		0x000000ff
 +#define BRCMF_RSPEC_VHT_NSS_MASK	0x000000f0
 +#define BRCMF_RSPEC_VHT_NSS_SHIFT	4
