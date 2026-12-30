@@ -296,8 +296,12 @@ copy_if_readable() {
     printf 'Expected repo-local source: %s\n' "$SRC"
     printf 'Source root: %s\n' "$SOURCE_ROOT"
     if [ -d "$SRC" ]; then
-        run git -C "$SOURCE_ROOT" status --short --branch
-        run git -C "$SOURCE_ROOT" log -1 --format='%H %cs %s'
+        if [ -e "$SOURCE_ROOT/.git" ]; then
+            run git -C "$SOURCE_ROOT" status --short --branch
+            run git -C "$SOURCE_ROOT" log -1 --format='%H %cs %s'
+        else
+            printf 'Source tree is not an independent Git checkout; parent repository Git metadata was not used.\n'
+        fi
         for f in Makefile cfg80211.c debug.c debug.h pcie.c msgbuf.c common.c fwil.c fwil_types.h; do
             [ -r "$SRC/$f" ] && sha256sum "$SRC/$f"
         done
