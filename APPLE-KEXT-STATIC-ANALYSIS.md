@@ -49,7 +49,7 @@ Consequently, do not rename or install the Apple 7.77 offload array as `brcmfmac
 
 The kext contains both `_wlc_ratespec2wlrspec` and a collection of `_wlc_ratesel_*` routines. This confirms that Apple's host driver has its own rate-selection implementation and a conversion path for Broadcom ratespecs.
 
-The conversion routine distinguishes HT and VHT encodings and processes the bandwidth field. This independently supports the broad HT/VHT ratespec interpretation used by the Linux diagnostic work. The Linux patch uses the full `0x07000000` encoding mask so unsupported/reserved encoding values cannot alias HT or VHT.
+The conversion routine distinguishes HT and VHT encodings and processes the bandwidth field. This independently supports the broad HT/VHT ratespec interpretation used by the Linux diagnostic work. The Linux decoder must use Broadcom's published `WL_RSPEC_ENCODING_MASK=0x03000000`, with HT `0x01000000` and VHT `0x02000000`. The earlier `0x07000000` mask in the clean upstream candidate was incorrect and has been corrected. The field definitions are also present in Broadcom's public `wlioctl_defs.h`: https://android.googlesource.com/kernel/common/+/bcmdhd-3.10/drivers/net/wireless/bcmdhd/include/devctrl_if/wlioctl_defs.h.
 
 The presence of Apple's host rate-selection routines does **not** mean those algorithms should be transplanted into `brcmfmac`. Linux brcmfmac is FullMAC: its firmware owns the radio's rate-control decisions, while the host driver reports firmware-provided station information.
 
