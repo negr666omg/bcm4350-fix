@@ -55,6 +55,7 @@ Patch 0001:
 - Maps Broadcom HT/VHT MCS, bandwidth, NSS (VHT), and SGI to Linux rate_info.
 - Retains the old legacy fallback for older versions and unsupported encodings.
 - Logs association request/response HT Capabilities and HT Operation elements.
+- Logs the station-info version/length once, plus raw tx_rspec/rx_rspec when firmware returns a complete v7 structure.
 
 Patch 0002:
 - Logs the main firmware file name, size, reset vector, TCM base/size, NVRAM/CLM/TXCAP sizes, board type, antenna SKU, and OTP-valid state for BCM4350.
