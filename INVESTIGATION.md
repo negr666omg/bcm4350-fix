@@ -12,14 +12,14 @@ Target: Apple MacBookPro14,1 / Broadcom BCM4350 on CachyOS.
 - Wi-Fi PCI ID: Broadcom `14e4:43a3`; subsystem `106b:0170` (BCM4350).
 - Kernel at latest recorded checks: `7.4.0-6-cachyos`.
 - Build headers: `/usr/lib/modules/7.4.0-6-cachyos/build`.
-- Existing CachyOS source tree (do not redownload): `~/Downloads/cachyos-7.4.0-5`.
+- Existing CachyOS source tree (do not redownload): `~/bcm4350-fix/cachyos-7.4.0-5`.
 - Driver source: `drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c`.
 - Firmware selected: `brcm/brcmfmac4350c2-pcie.bin.zst` (WCC path).
 - Firmware reported version: `7.35.180.133`; firmware date Nov 26 2015; FWID `01-c45b39d6`.
 
 ## 2. Access point and observed radio state
 
-- Router: Keenetic-5623, model KN-1112; only 2.4 GHz is available.
+- Router: <REDACTED-SSID>, model KN-1112; only 2.4 GHz is available.
 - BSSID/SSID details are intentionally not copied here.
 - Recorded channel: 9, center frequency 2452 MHz.
 - Recorded signal: approximately -43 dBm (strong signal).
@@ -88,7 +88,7 @@ The calls that log association request/response HT IEs are also absent.
 
 ### Source tree / patch handling
 
-- Source directory: `~/Downloads/cachyos-7.4.0-5`.
+- Source directory: `~/bcm4350-fix/cachyos-7.4.0-5`.
 - It is an unpacked source tree, not a Git checkout.
 - `git apply --reverse --check` was attempted against both the clean upstream rate patch and the combined diagnostic patch. Both checks failed at `cfg80211.c:3177`; this is consistent with the rate decoder already being present in a different form. Do not reverse or reapply the combined patch.
 - The combined patch at commit `e04cd87c3c830d583916f80e9b7ae342a1da3b5f` contains both the decoder and association diagnostics; it is **not** safe to apply wholesale to the present tree.
@@ -183,8 +183,8 @@ Conclusion: the running module is the stock installed module, not the rebuilt so
 ### Current association
 
 ```text
-Connected to 50:ff:20:bd:e5:67 (on wlan0)
-SSID: Keenetic-5623
+Connected to <REDACTED-BSSID> (on wlan0)
+SSID: <REDACTED-SSID>
 freq: 2452.0
 RX: 135461962 bytes (160108 packets)
 TX: 51700798 bytes (64447 packets)
@@ -195,7 +195,7 @@ bss flags: short-slot-time
 dtim period: 1
 beacon int: 100
 
-Station 50:ff:20:bd:e5:67 (on wlan0)
+Station <REDACTED-BSSID> (on wlan0)
 authorized: yes
 authenticated: yes
 associated: yes
@@ -224,10 +224,10 @@ Important: these 6/18 Mbit/s figures are still from stock brcmfmac and may be th
 ### Nearby BSS snapshot
 
 ```text
-BSS 50:ff:20:bd:e5:67(on wlan0) -- associated
+BSS <REDACTED-BSSID>(on wlan0) -- associated
     freq: 2452.0
     signal: -41.00 dBm
-    SSID: Keenetic-5623
+    SSID: <REDACTED-SSID>
     HT operation:
 BSS 14:c2:4d:18:41:51(on wlan0)
     freq: 2422.0
@@ -294,7 +294,7 @@ Interpretation:
 Source: user-provided unfiltered output of `sudo iw dev wlan0 scan dump` for the associated BSSID.
 
 ```text
-BSS 50:ff:20:bd:e5:67(on wlan0) -- associated
+BSS <REDACTED-BSSID>(on wlan0) -- associated
     last seen: 4193.110s [boottime]
     TSF: 0 usec (0d, 00:00:00)
     freq: 2452.0
@@ -302,7 +302,7 @@ BSS 50:ff:20:bd:e5:67(on wlan0) -- associated
     capability: ESS Privacy ShortSlotTime APSD (0x0c11)
     signal: -41.00 dBm
     last seen: 580277 ms ago
-    SSID: Keenetic-5623
+    SSID: <REDACTED-SSID>
     Supported rates: 1.0* 2.0* 5.5* 11.0* 9.0 18.0 36.0 54.0
     DS Parameter set: channel 9
     Extended supported rates: 6.0 12.0 24.0 48.0
@@ -369,7 +369,7 @@ The user ran:
 ```bash
 KVER=$(uname -r)
 KDIR="/usr/lib/modules/$KVER/build"
-SRC="$HOME/Downloads/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+SRC="$HOME/bcm4350-fix/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
 make -C "$KDIR" M="$SRC" modules -j"$(nproc)"
 ```
 
@@ -570,3 +570,17 @@ There is still no measured throughput fix. The likely external constraint is a c
 - A Fedora discussion from 2025 reports the same model/firmware and inability to see a 5 GHz hotspot; switching that hotspot to 2.4 GHz allowed a slow connection, while using 5 GHz channel 36 resolved that user's channel-availability case. That observation concerns regulatory/channel selection, not this user's 2.4-GHz-only AP or measured 2.4 GHz throughput: https://discussion.fedoraproject.org/t/macbook-pro-14-1-5ghz-wi-fi-broken/145887
 
 Neither report is a proven fix. Do not copy their router/channel settings to the user's AP.
+
+
+## Unified local workspace — 2026-12-30
+
+The canonical working directory is `~/bcm4350-fix`. The existing CachyOS source tree is stored at `~/bcm4350-fix/cachyos-7.4.0-5`, with the driver under `drivers/net/wireless/broadcom/brcm80211/brcmfmac`.
+
+All new Wi-Fi-fix scripts, patches, investigation notes, generated reports, logs and build scratch files must stay inside this directory:
+- source tree: `cachyos-7.4.0-5/` (local only; ignored by Git);
+- reports: `reports/` (generated and ignored by default; only the sanitized mega-dump archive is explicitly published);
+- build scratch/backups: `.work/` (ignored);
+- maintained code: `scripts/`, `patches/`, `.github/workflows/`.
+
+The root `megadump.sh` is the canonical one-command workflow. It runs the read-only collector and publishes only the generated sanitized archive. It does not compile locally or modify the active driver. The previous `run-investigation.sh` name is retained as a safe alias to this flow. Local compilation is disabled by default.
+
