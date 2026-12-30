@@ -8,7 +8,7 @@ The current test branch is dev/bcm4350-investigation. It contains two experiment
 1. Correctly report HT/VHT PHY rates from Broadcom STA_INFO v7 ratespec fields, and log the negotiated HT IEs and station-info version.
 2. Log the BCM4350 firmware/NVRAM/CLM/TXCAP assets selected by the PCIe driver.
 
-These patches are diagnostic/backport work. They do not force channel width, transmit power, or rate control, and they have not yet been built or runtime-tested. See PATCH-TESTING.md before applying them.
+These patches are diagnostic/backport work. They do not force channel width, transmit power, or rate control. The first Clang-based build compiled patch 0001's cfg80211.c object but exposed a logging-call compile error in patch 0002; that call is corrected in the branch, but the complete module build and runtime test are still pending. See PATCH-TESTING.md before applying them.
 
 ## Project notes
 
