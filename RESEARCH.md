@@ -419,3 +419,16 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 - Confirmed: both patches apply to the user's source tree; LLVM Kbuild successfully compiled cfg80211.o; the first failure in pcie.o was caused by the patch 0002 logging macro invocation.
 - Not yet confirmed: a complete brcmfmac.ko link, modpost success, vermagic compatibility, module signature status, or runtime behaviour. No module was installed or loaded as part of this test.
 - Next step: refresh the repository clone, recreate the disposable source copy from the original unpatched cachyos-7.4.0-5, apply both updated patches, and rerun the documented LLVM build. Do not install the module or unload/reload the live Wi-Fi driver. Record any subsequent compiler/modpost error verbatim before making further changes.
+
+
+## 2026-12-29 — second user-side Clang module build
+
+### New failure: debug.c redefinition
+- After updating the disposable copy and applying the corrected patches, the user reran the LLVM build. Compilation passed cfg80211.o, all PCIe/transport objects, and reached debug.o, then failed with redefinitions of brcmf_debug_create_memdump(), brcmf_debugfs_get_devdir(), and brcmf_debugfs_add_entry().
+- Source inspection confirms this is caused by invoking Kbuild with M set directly to the brcmfmac subdirectory. The parent drivers/net/wireless/broadcom/brcm80211/Makefile contains subdir-ccflags-$(CONFIG_BRCMDBG) += -DDEBUG. Bypassing that parent Makefile omits -DDEBUG even though the brcmfmac Makefile still includes debug.o when CONFIG_BRCMDBG=y.
+- Without -DDEBUG, brcmfmac/debug.h provides static inline stubs under #ifndef DEBUG, while debug.c also defines the real functions; this produces the observed redefinition errors. This is a standalone external-module invocation issue, not a defect in patch 0001 or patch 0002 and not evidence that the kernel source revisions differ.
+- For the direct M=$MODDIR build, reproduce the parent Makefile flag by passing KCFLAGS=-DDEBUG. A clean is recommended first so no objects from the previous failed invocation are reused.
+
+### Updated build command
+- PATCH-TESTING.md now checks CONFIG_BRCMDBG and CONFIG_BRCM_TRACING, cleans the disposable external-module build directory, and runs: make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG modules.
+- The complete module link and modpost have still not succeeded; no module has been installed or loaded. The next gate is to run the corrected command and record the full output.
