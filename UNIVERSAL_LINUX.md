@@ -22,7 +22,13 @@ A DKMS package can be considered later for supported kernel ranges, but it would
 
 ## Patch responsibilities
 
-### 0001 — STA_INFO v7 ratespec and association diagnostics
+### Clean upstream candidate — STA_INFO v7 ratespec
+
+`patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch` is the preferred functional patch to review for upstreaming. It only decodes HT/VHT ratespecs and keeps the original legacy fallback. It does not emit extra logs or depend on the target distribution.
+
+This clean patch has had its source contexts checked against the seven kernel refs in the compatibility matrix. The GitHub Actions `git apply --check` run for it is pending; it has not yet been compiled. Do not treat the diagnostic build result as a compile result for this clean patch.
+
+### Diagnostic patch 0001 — STA_INFO v7 ratespec and association diagnostics
 
 - Reads `tx_rspec` / `rx_rspec` only when `sta_info.ver >= 7` and the returned `sta_info.len` reaches the exact field being read.
 - Decodes Broadcom HT and VHT encodings, bandwidth, NSS (VHT), and SGI.
@@ -32,7 +38,7 @@ A DKMS package can be considered later for supported kernel ranges, but it would
 
 This is a generic brcmfmac correctness improvement, not a BCM4350-only parser. Unsupported newer encodings (for example HE/EHT) deliberately retain the legacy fallback until separately implemented and tested.
 
-### 0002 — BCM4350 firmware-asset diagnostics
+### Diagnostic patch 0002 — BCM4350 firmware-asset diagnostics
 
 - Runs only for the BCM4350 chip ID.
 - Reports firmware/NVRAM/CLM/TXCAP names and sizes, reset vector, TCM range, board/antenna identifiers, and OTP validity.
@@ -41,7 +47,7 @@ This is a generic brcmfmac correctness improvement, not a BCM4350-only parser. U
 
 ## Compatibility and validation
 
-The branch carries a GitHub Actions patch-apply matrix for:
+The branch carries a GitHub Actions patch-apply matrix for the clean upstream candidate and the two diagnostic patches:
 - Linux 6.1.196
 - Linux 6.6.166
 - Linux 6.12.123
@@ -75,8 +81,9 @@ Use OpenBCM as a secondary research source, not as the Linux driver implementati
 
 ## Next stages
 
-1. Let the Actions matrix verify actual patch application against the listed upstream stable/mainline refs.
-2. Review and, where useful, split the patches into conventional upstream submissions with precise commit messages and a `Signed-off-by` from the actual author.
-3. Use existing `brcmfmac` tracepoints and non-disruptive reads to collect live firmware/association evidence.
+1. Let the Actions matrix verify actual patch application for all three patches against the listed upstream stable/mainline refs.
+2. Build the clean upstream patch by itself against the user's kernel build tree; the earlier successful build compiled the diagnostic patch set, not this clean patch.
+3. Review the clean functional patch for kernel coding style and prepare a conventional upstream submission with a precise commit message and a `Signed-off-by` from the actual author.
+4. Use existing `brcmfmac` tracepoints and non-disruptive reads to collect live firmware/association evidence.
 4. Compare the Apple kext's BCM4350 paths with equivalent Linux code only where data structures and transport semantics are understood.
 5. Keep experimental firmware changes separate from the diagnostic patch series and never replace working stock firmware without offline format validation.
