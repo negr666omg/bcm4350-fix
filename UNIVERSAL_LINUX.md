@@ -31,12 +31,12 @@ This clean patch has had its source contexts checked against the seven kernel re
 ### Diagnostic patch 0001 — STA_INFO v7 ratespec and association diagnostics
 
 - Reads `tx_rspec` / `rx_rspec` only when `sta_info.ver >= 7` and the returned `sta_info.len` reaches the exact field being read.
-- Decodes Broadcom HT and VHT encodings, bandwidth, NSS (VHT), and SGI.
+- Decodes Broadcom HT MCS 0–31 and VHT MCS 0–11, bandwidth, NSS (VHT), and SGI. Linux cfg80211's VHT bitrate table supports MCS 10 and 11 even though they are not in the original VHT specification.
 - Falls back to existing legacy rate fields for older structures, short replies, or unknown encodings.
 - Logs only HT Capabilities and HT Operation elements from association request/response IEs; it does not dump SSIDs or security IEs.
 - Does not change association, rate control, firmware selection, transmit power, or regulatory settings.
 
-This is a generic brcmfmac correctness improvement, not a BCM4350-only parser. Unsupported newer encodings (for example HE/EHT) deliberately retain the legacy fallback until separately implemented and tested.
+This is a generic brcmfmac correctness improvement, not a BCM4350-only parser. HT MCS 32 (the special 40 MHz duplicate mode) deliberately retains the legacy fallback because cfg80211's HT bitrate calculator only accepts MCS values below 32. Unsupported newer encodings (for example HE/EHT) also retain the legacy fallback until separately implemented and tested.
 
 ### Diagnostic patch 0002 — BCM4350 firmware-asset diagnostics
 
