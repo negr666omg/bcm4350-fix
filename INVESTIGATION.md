@@ -466,3 +466,11 @@ Conclusion:
   - `brcmf_debugfs_add_entry`: redefinition; previous definition in `debug.h:132`.
 - The build did not complete; the subsequent `modinfo` checks for the newly built modules were not reached. No module was installed or loaded.
 - Cause is not established yet. Next inspect `debug.c`, `debug.h`, the external-module Makefile/Kconfig and the running kernel build tree's `.config`, especially `CONFIG_BRCMDBG` and `CONFIG_DEBUG_FS`, to determine why inline stubs and implementations are both compiled.
+
+
+### Follow-up: `-DDEBUG` is present in saved compile command
+
+- The user's inspection of `$SRC/.debug.o.cmd` shows the saved `clang` command for `debug.o` includes `-DDEBUG`.
+- Therefore the earlier hypothesis that Kbuild simply omitted the `DEBUG` define is not supported and is withdrawn.
+- Despite this, compiler diagnostics indicate `debug.h` selected its non-`DEBUG` inline-stub branch. Need establish whether a header undefines `DEBUG`, whether the saved command is stale/differs from the failed invocation, or whether another preprocessing detail explains the discrepancy.
+- No source/header modifications, install, or module load have been performed.
