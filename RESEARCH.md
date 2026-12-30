@@ -35,7 +35,7 @@ Constraints and preferences:
 - Driver: brcmfmac.
 - OS: CachyOS / Arch-like Linux, x86_64.
 - Kernel observed during this investigation: 7.4.0-6-cachyos.
-- Matching source archive available locally: ~/Downloads/cachyos-7.4.0-5 (the package release 7.4.0-6-cachyos was understood to use that source release/tag).
+- Matching source archive available locally: ~/bcm4350-fix/cachyos-7.4.0-5 (the package release 7.4.0-6-cachyos was understood to use that source release/tag).
 - Kernel headers are installed. The headers are sufficient for external modules, but the full source checkout is separate.
 
 ### Access point and observed radio conditions
@@ -120,7 +120,7 @@ NVRAM provenance:
 ## 5. brcmfmac source-code findings
 
 The local source tree examined is:
-~/Downloads/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac/
+~/bcm4350-fix/cachyos-7.4.0-5/drivers/net/wireless/broadcom/brcm80211/brcmfmac/
 
 ### Firmware selection
 - pcie.c declares both:
@@ -405,7 +405,7 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 ## 2026-12-29 — first user-side Clang module build
 
 ### Apply and toolchain results
-- The user cloned branch dev/bcm4350-investigation, copied ~/Downloads/cachyos-7.4.0-5 to a disposable cachyos-7.4.0-5-bcm4350-test tree, and successfully ran git apply --check for both candidate patches followed by git apply for both. Both patches therefore apply cleanly to the supplied source copy.
+- The user cloned branch dev/bcm4350-investigation, copied ~/bcm4350-fix/cachyos-7.4.0-5 to a disposable cachyos-7.4.0-5-bcm4350-test tree, and successfully ran git apply --check for both candidate patches followed by git apply for both. Both patches therefore apply cleanly to the supplied source copy.
 - The first external-module build used the default GCC 16.2.1 while the installed kernel build was produced by Clang 23.1.7. GCC rejected Clang-specific Kbuild flags (including -fms-anonymous-structs, -mllvm, and -fsplit-lto-unit). This was a toolchain-selection failure, not evidence of a source/patch defect.
 - Re-running the build with make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 modules selected LLVM and compiled the preceding brcmfmac objects, including cfg80211.o from patch 0001, before stopping while compiling pcie.o.
 
@@ -569,4 +569,11 @@ Important upstream country-code fix:
 
 Other leads (FreeBSD native driver, AirDrop/AWDL firmware patch, MacBook12 NVRAM override, Ubuntu-specific DMA/IOMMU regression, suspend/D3cold report, and community reports) were reviewed and classified in the external research document. None should be installed or copied into the active driver as a general speed fix.
 
-The local working directories were deleted by the user. Therefore the next work must start from a fresh repository clone and a fresh kernel-source worktree; do not assume any previously used `~/Downloads/cachyos-7.4.0-5`, build folder, or temporary extracted macOS files still exist. The repository's root `AirPortBrcmNIC` is intentionally retained and must not be deleted or replaced.
+The local working directories were deleted by the user. Therefore the next work must start from a fresh repository clone and a fresh kernel-source worktree; do not assume any previously used `~/bcm4350-fix/cachyos-7.4.0-5`, build folder, or temporary extracted macOS files still exist. The repository's root `AirPortBrcmNIC` is intentionally retained and must not be deleted or replaced.
+
+
+## Workspace migration — 2026-12-30
+
+The canonical local project root is now `~/bcm4350-fix`. The user moved the existing CachyOS source directory to `~/bcm4350-fix/cachyos-7.4.0-5`. All future Wi-Fi-fix scripts, patches, logs, reports, scratch files and backups belong inside this project root. The kernel source directory, generated reports and temporary build outputs are Git-ignored; only reviewed source changes and the sanitized diagnostic archive are published.
+
+Use the root `./megadump.sh` as the routine collection/publish entry point. It does not compile locally. Local compilation is disabled by default.
