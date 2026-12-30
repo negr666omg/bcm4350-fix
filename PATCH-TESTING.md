@@ -59,3 +59,10 @@ The current driver changes are diagnostic: STA_INFO v7 ratespec decoding, associ
 The actual negotiated HT MCS/NSS/bandwidth, TX retries under sustained traffic, and whether PCIe/firmware or crowded 2.4 GHz airtime is the main throughput bottleneck still need runtime evidence. The mega-dump is intended to gather the remaining read-only host-side evidence in one pass.
 
 Do not unload/reload the running module, replace firmware, force reconnection or reboot for an experiment until the evidence is reviewed and a working fallback kernel/rollback path is prepared.
+
+
+## 2026-12-30 — ABI guard and NVRAM audit CI
+
+- CI run #82 passed both synthetic tests: module-struct-size.sh returns the exact special-section size, and check-a1708-nvram.sh distinguishes matching versus mismatching NVRAM devid.
+- The job produced no driver artifact because the repository snapshot is still format 1. It intentionally skipped before source compilation; publish a fresh format-2 ABI-only snapshot with the updated publisher before expecting a build.
+- The helper and NVRAM audit are read-only. No system firmware or configuration is modified by either.

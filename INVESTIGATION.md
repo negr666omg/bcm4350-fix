@@ -810,3 +810,13 @@ No Wi-Fi settings, firmware, kernel modules or router configuration were changed
 - Added read-only NVRAM audit script scripts/check-a1708-nvram.sh; it identifies the board-specific/generic candidate, resolves symlinks, hashes the selected bytes, prints key calibration fields and warns on devid mismatch. It never writes to the system.
 - Proposed next causal test is a backed-up, reversible no-text-NVRAM A/B test against the current configuration; do not do this until exact candidate/fallback paths are audited. Preserve the generic firmware binary and do not import BCM4355 firmware or arbitrary 4350 board files.
 - Keep the conclusion graded correctly: the NVRAM mismatch is a high-priority candidate for the low-rate symptom, not a proven root cause. The actual PHY rates, retries, and measured goodput still decide.
+
+
+## 23. ABI v2 and NVRAM audit CI status (2026-12-30)
+
+- Actions run #82 (52758396615, commit a44c906) passed the ELF .gnu.linkonce.this_module section-size parser self-test (synthetic section measured exactly 4 bytes).
+- The same run passed the A1708 NVRAM audit self-test for both a deliberately mismatched devid=0x43dc and a matching devid=0x43a3.
+- The build then correctly stopped before compiling/uploading a driver because the checked-in ABI snapshot is format 1 and has no stock module-structure fingerprint. No artifact was produced. This is the intended fail-closed behavior.
+- Next action is a new ABI-only capture with the updated scripts/publish-kernel-abi.sh; do not rerun the large hardware mega-dump. The snapshot will contain only hashes/metadata and the extracted stock module's .gnu.linkonce.this_module size, not the stock binary.
+- The read-only NVRAM audit script is now available. Its CI-tested environment overrides (SYSFS_ROOT, BRCM_FW_DIR) are for fixtures; on the real laptop run it without overrides.
+- No speed-setting, firmware or NVRAM file has been changed. The NVRAM provenance mismatch remains a hypothesis until a reversible A/B test and actual PHY/retry measurements are done.
