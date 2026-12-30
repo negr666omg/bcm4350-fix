@@ -9,7 +9,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 ARTIFACT="$(realpath -e -- "$1")" || die "Artifact file not found: $1"
 [[ -f "$ARTIFACT" ]] || die "Not a regular file: $ARTIFACT"
 
-SCRIPT="$(realpath -e -- "\${BASH_SOURCE[0]}")"
+SCRIPT="$(realpath -e -- "${BASH_SOURCE[0]}")"
 REPO="$(cd "$(dirname "$SCRIPT")/.." && pwd)"
 if [[ $EUID -ne 0 ]]; then
     command -v sudo >/dev/null 2>&1 || die "sudo is required"
@@ -41,7 +41,7 @@ required_files=(
   "$KDIR/include/generated"
   "$KDIR/arch/x86/include/generated"
 )
-for file in "\${required_files[@]}"; do
+for file in "${required_files[@]}"; do
     [[ -s "$file" || -d "$file" ]] || die "Required kernel ABI input missing: $file"
 done
 
@@ -170,7 +170,7 @@ if [[ -z "$SELECTED" || "$(realpath -m "$SELECTED")" != "$(realpath -m "$OVERRID
     die "modinfo did not select updates/brcmfmac.ko; previous override restored"
 fi
 
-if [[ -n "\${SUDO_UID:-}" && -n "\${SUDO_GID:-}" ]]; then
+if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
     chown -R "$SUDO_UID:$SUDO_GID" "$BACKUP" 2>/dev/null || true
 fi
 

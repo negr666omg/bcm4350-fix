@@ -104,8 +104,8 @@ jobs:
       - name: Prepare Kbuild tools and overlay the laptop ABI snapshot
         if: steps.abi.outputs.ready == 'true'
         env:
-          ABI_DIR: ${ steps.abi.outputs.abi_dir }}
-          TARGET_KVER: ${ steps.abi.outputs.kver }}
+          ABI_DIR: ${{ steps.abi.outputs.abi_dir }}
+          TARGET_KVER: ${{ steps.abi.outputs.kver }}
         run: |
           set -euxo pipefail
           cd linux
@@ -130,9 +130,9 @@ jobs:
       - name: Compile with strict MODPOST and verify ABI
         if: steps.abi.outputs.ready == 'true'
         env:
-          ABI_DIR: ${ steps.abi.outputs.abi_dir }}
-          EXPECTED_VERMAGIC: ${ steps.abi.outputs.vermagic }}
-          EXPECTED_WCC_SRCVERSION: ${ steps.abi.outputs.wcc_srcversion }}
+          ABI_DIR: ${{ steps.abi.outputs.abi_dir }}
+          EXPECTED_VERMAGIC: ${{ steps.abi.outputs.vermagic }}
+          EXPECTED_WCC_SRCVERSION: ${{ steps.abi.outputs.wcc_srcversion }}
         run: |
           set -euo pipefail
           MODDIR="$GITHUB_WORKSPACE/linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
@@ -158,10 +158,10 @@ jobs:
       - name: Create strict exact-ABI package
         if: steps.abi.outputs.ready == 'true'
         env:
-          ABI_DIR: ${ steps.abi.outputs.abi_dir }}
-          TARGET_KVER: ${ steps.abi.outputs.kver }}
-          TARGET_VERMAGIC: ${ steps.abi.outputs.vermagic }}
-          TARGET_WCC_SRCVERSION: ${ steps.abi.outputs.wcc_srcversion }}
+          ABI_DIR: ${{ steps.abi.outputs.abi_dir }}
+          TARGET_KVER: ${{ steps.abi.outputs.kver }}
+          TARGET_VERMAGIC: ${{ steps.abi.outputs.vermagic }}
+          TARGET_WCC_SRCVERSION: ${{ steps.abi.outputs.wcc_srcversion }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -204,7 +204,7 @@ jobs:
         if: steps.abi.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: brcmfmac-a1708-${ steps.abi.outputs.kver }}-exact-abi-test
+          name: brcmfmac-a1708-${{ steps.abi.outputs.kver }}-exact-abi-test
           path: dist/*
           if-no-files-found: error
           retention-days: 7

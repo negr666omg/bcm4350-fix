@@ -5,7 +5,7 @@ set -Eeuo pipefail
 umask 077
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-SCRIPT="$(realpath -e -- "\${BASH_SOURCE[0]}")"
+SCRIPT="$(realpath -e -- "${BASH_SOURCE[0]}")"
 REPO="$(cd "$(dirname "$SCRIPT")/.." && pwd)"
 if [[ $EUID -ne 0 ]]; then
     command -v sudo >/dev/null 2>&1 || die "sudo is required"
@@ -46,7 +46,7 @@ case "$(realpath -m "$SELECTED")" in
     *) die "Rollback did not select package-owned kernel module: $SELECTED" ;;
 esac
 
-if [[ -n "\${SUDO_UID:-}" && -n "\${SUDO_GID:-}" ]]; then
+if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
     chown -R "$SUDO_UID:$SUDO_GID" "$BACKUP" 2>/dev/null || true
 fi
 printf 'Project override removed for %s.\n' "$KVER"
