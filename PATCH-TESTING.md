@@ -109,3 +109,18 @@ The patch contexts have been checked against the source files for all listed ref
 ## 9. Apple kext reference
 
 `AirPortBrcmNIC` at the repository root is intentionally retained at the user's request for static analysis. It is an Apple host-driver binary, not a brcmfmac firmware image. The Apple 7.77 dlarray is an offload-core image and is not a drop-in Linux main firmware.
+
+
+## 10. Clean upstream functional patch
+
+`patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch` is a separate, smaller functional candidate. It contains only the STA_INFO v7 HT/VHT rate decoder and legacy fallback; it intentionally omits the association logging and firmware asset logging.
+
+Do **not** apply this patch on top of diagnostic patch 0001: both change the same `cfg80211.c` logic. To test it, use a fresh disposable source copy and apply only this upstream patch:
+
+    UPSTREAM_PATCH="$HOME/bcm4350-fix/patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch"
+    git apply --check "$UPSTREAM_PATCH"
+    git apply "$UPSTREAM_PATCH"
+
+Then build using the same KDIR/LLVM settings described above. This clean patch has not yet been compiled; the earlier successful `.ko` build used diagnostic patches 0001 and 0002.
+
+GitHub Actions also checks the clean upstream patch against the same source-ref matrix. A successful apply check confirms patch applicability only, not a successful build or runtime operation.
