@@ -483,3 +483,11 @@ Conclusion:
 - The only explicit undef found in the searched trees is `/usr/lib/modules/7.4.0-6-cachyos/build/arch/x86/include/asm/pci_x86.h:13`.
 - This is a plausible explanation for why `debug.h` selects its inline stubs despite `-DDEBUG`, but include order in the failing `debug.c` translation unit has not yet been verified. Do not patch source based only on the grep result.
 - Next inspect the x86 header around line 13 and the actual preprocessed `debug.c` / inclusion order to verify whether this undef executes before `#include "debug.h"`.
+
+
+### Kernel header context: x86 PCI deliberately clears DEBUG
+
+- Upstream Linux `arch/x86/include/asm/pci_x86.h` contains an intentional `#undef DEBUG` before defining the PCI-internal `DBG()` macro. This is not a brcmfmac-specific setting and must not be edited.
+- Upstream `brcmfmac/bus.h` includes `debug.h`; `debug.c` includes `core.h` before `bus.h`. The order makes a prior `DEBUG` undef plausible, but the exact include path and the actual failing compiler command still need confirmation.
+- The observed `.debug.o.cmd` may be stale because Kbuild updates saved command files only after successful compilation. Therefore its `-DDEBUG` alone does not establish that the failed compile actually had the flag.
+- Next diagnostic: rebuild serially with `V=1`, capture the actual compiler invocation for `debug.c`, and compare it with the saved command. No source modifications are justified yet.
