@@ -21,7 +21,7 @@ queues, power limits, or packet transmission.
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
-@@ -3235,6 +3235,16 @@ brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+@@ -3235,5 +3235,15 @@ brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
  	if (sta_flags & BRCMF_STA_SCBSTATS) {
  		sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_FAILED);
  		sinfo->tx_failed = le32_to_cpu(sta_info_le.tx_failures);
