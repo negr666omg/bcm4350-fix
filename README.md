@@ -1,31 +1,56 @@
 # BCM4350 Linux investigation
 
-Upstream-oriented Linux brcmfmac fixes and reverse-engineering research for the Broadcom BCM4350 PCIe adapter in Apple MacBookPro14,1 (MacBook Pro 13-inch 2017).
+Research and narrowly scoped diagnostics for the Broadcom BCM4350 PCIe adapter in Apple MacBookPro14,1 (13-inch 2017, PCI ID `14e4:43a3`, subsystem `106b:0170`). The target is the existing in-tree Linux `brcmfmac` driver, not a separate replacement driver.
 
-## Current status
+## Current status — 2026-12-30
 
-The branch dev/bcm4350-investigation contains two diagnostic patches plus a separate clean upstream candidate for the existing in-tree brcmfmac driver. The goal is distro-independent kernel source changes, not a CachyOS-only fork or a separate replacement driver:
-1. `patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch` — functional HT/VHT rate reporting fix without debug logging.
-2. `patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch` — experimental diagnostics for ratespec values and association HT IEs.
-3. `patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch` — BCM4350 firmware/NVRAM/CLM/TXCAP asset logging.
+**No throughput fix is proven yet.** The current diagnostic stack compiles, and its patches pass applicability checks on seven CachyOS/mainline/stable/LTS source refs. Runtime testing on the MacBook has not yet been performed.
 
-Both patches compiled and linked successfully as an external brcmfmac module using the CachyOS 7.4.0-6 build tree, LLVM=1, LLVM_IAS=1 and KCFLAGS=-DDEBUG. MODPOST and BTF completed; vermagic is 7.4.0-6-cachyos. The module has not been installed or runtime-tested. A GitHub Actions matrix now passes real `git apply --check` for the diagnostic patches and clean upstream patch on all seven tested CachyOS/mainline/stable/LTS source snapshots. A separate Actions job successfully analyses the retained Apple kext and uploads a report artifact. See UNIVERSAL_LINUX.md and PATCH-TESTING.md.
+Maintained diagnostic patches:
+1. `patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch` — decode firmware STA_INFO v7 HT/VHT ratespecs, preserve legacy fallback, and log association HT Capabilities/HT Operation IEs.
+2. `patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch` — log selected BCM4350 main firmware, NVRAM, CLM/TXCAP assets, TCM and board data.
+3. `patches/0003-brcmfmac-expose-sta-info-tx-retries.patch` — expose firmware TX retry counters through `iw station dump`, after version/length validation.
 
-## Project notes
+These patches improve reporting and diagnosis. They do **not** force HT40/MCS, change firmware rate control, increase transmit power, replace firmware, or guarantee more throughput.
 
-- RESEARCH.md — canonical research log: confirmed facts, hypotheses, completed tests, failures, open questions, and next plan.
-- APPLE-FIRMWARE-ANALYSIS.md — analysis of the Apple Monterey AirPortBrcmNIC kext and BCM4350 offload firmware.
-- APPLE-KEXT-STATIC-ANALYSIS.md — automated symbol/disassembly findings from the retained Apple kext.
-- PATCH-TESTING.md — source-copy, patch-check, and reproducible local build procedure.
-- EXTERNAL-RESEARCH-2026-12.md — expanded GitHub/upstream/OpenBSD/FreeBSD research and project applicability.
-- CLEAN-START.md — clean checkout, read-only inventory, fresh source worktree and safe build-only test procedure.
-- UNIVERSAL_LINUX.md — cross-distro integration model, kernel compatibility scope, and OpenBCM research boundary.
-- .github/workflows/patch-compat.yml — patch-apply checks for multiple upstream Linux LTS/mainline versions.
-- patches/upstream/ — clean, upstream-oriented functional patch candidates.
-- patches/ — diagnostic patches used for the initial local build; they are not required for the clean functional candidate.
+## One-command workflows
 
-## Important firmware warning
+Run a single read-only diagnostic capture:
 
-The Apple image named 4350pci-bmac (version 7.77.0.0) is selected by Apple's offload/WoWLAN loader. It is not the main firmware equivalent to Linux brcmfmac4350c2-pcie.bin. A prior attempt to install the extracted image as the Linux main firmware crashed the driver. Do not retry this substitution.
+```bash
+bash "$HOME/src/bcm4350-fix/scripts/collect-brcmfmac-diagnostics.sh"
+```
 
-The user-supplied Apple AirPortBrcmNIC kext is intentionally retained at the repository root as a static-analysis reference. It is not a Linux firmware image. The extracted Apple 7.77 offload payload is not interchangeable with brcmfmac4350c2-pcie.bin and must not be used as the Linux main firmware.
+It collects the PCIe link, driver and firmware provenance, station/rate/retry information (where available), PHY/survey data, ethtool stats, msgbuf flow-ring stats and relevant current-boot kernel messages. It redacts MAC addresses and SSID-bearing lines and does not change module, network or firmware state.
+
+Build the patched driver against the exact currently running CachyOS kernel:
+
+```bash
+git -C "$HOME/src/bcm4350-fix" pull --ff-only &&
+bash "$HOME/src/bcm4350-fix/scripts/build-local-brcmfmac.sh"
+```
+
+The build helper is intentionally restricted to kernel `7.4.0-6-cachyos`, requires the exact local kernel build tree and `Module.symvers`, backs up prior test modules, applies the TX-retry patch idempotently and validates MODPOST/vermagic. It creates local `.ko` files only; **it never installs, loads, unloads, replaces or reboots**.
+
+## CI evidence and limits
+
+- [Compatibility run 52720906919](https://github.com/negr666omg/bcm4350-fix/actions/runs/52720906919): the maintained diagnostic stack applied cleanly to all seven tested source refs.
+- [CachyOS build run 52720906736](https://github.com/negr666omg/bcm4350-fix/actions/runs/52720906736): patched `debug.o`, `cfg80211.o`, brcmfmac and WCC compiled and linked.
+- GitHub CI uses `modules_prepare`, so its `Module.symvers` is incomplete and MODPOST warnings are allowed for this compile smoke test. Its `vermagic` is not the user's installed `7.4.0-6-cachyos`. **Never install the GitHub artifact.** Use the exact-kernel local build helper for artifacts intended for a future runtime review.
+
+## Research and evidence
+
+- `INVESTIGATION.md` — dated findings, logs, current hypothesis, patch/build results and open issues.
+- `RESEARCH.md` — broader source research and completed experiments.
+- `EXTERNAL-RESEARCH-2026-12.md` — Linux/OpenBSD/FreeBSD and model-specific project research.
+- `APPLE-FIRMWARE-ANALYSIS.md` and `APPLE-KEXT-STATIC-ANALYSIS.md` — Apple driver and firmware analysis, with strict separation of host driver, offload image and Linux firmware.
+- `CLEAN-START.md` — safe clean-checkout workflow.
+- `PATCH-TESTING.md` — patch application and build notes.
+- `.github/workflows/patch-compat.yml` — source compatibility checks.
+- `.github/workflows/brcmfmac-build.yml` — Clang build smoke test.
+
+## Firmware safety
+
+The installed `brcmfmac4350c2-pcie.bin` (7.35.180.133) is the only main firmware payload verified for this laptop. No replacement CLM/TXCAP or newer board-matched main firmware has been proven for MacBookPro14,1. Do not copy iPad BCM4350C2 or BCM4355/Hawaii calibration/firmware assets onto this board without exact board provenance and a controlled rollback plan.
+
+The Apple `AirPortBrcmNIC` binary retained in this repository is a host-side macOS kext, not Linux firmware. Its 7.77 `4350pci-bmac` offload image is not the Linux main firmware; a previous substitution crashed the driver and must not be repeated.
