@@ -88,12 +88,49 @@ verify_hash() {
     [[ "$actual" == "$expected" ]] || die "Local kernel ABI mismatch: $file"
 }
 
-[[ "$(manifest_value artifact_format)" == "1" ]] || die "Unsupported artifact format"
+[[ "$(manifest_value artifact_format)" == "2" ]] || die "Unsupported or obsolete artifact format; this installer requires the struct-size-validated artifact."
 [[ "$(manifest_value installable)" == "true" ]] || die "Artifact is not marked installable"
 [[ "$(manifest_value build_type)" == "exact-kernel-abi" ]] || die "Not an exact-kernel build"
 [[ "$(manifest_value driver_module)" == "brcmfmac" ]] || die "Unexpected module name"
 [[ "$(manifest_value kernel_release)" == "$KVER" ]] ||
     die "Kernel mismatch: artifact targets $(manifest_value kernel_release); running $KVER"
+
+EXPECTED_MODULE_SIZE="$(manifest_value module_struct_size)"
+EXPECTED_STOCK_CORE_SRCVERSION="$(manifest_value stock_core_srcversion)"
+[[ "$EXPECTED_MODULE_SIZE" =~ ^[0-9]+$ ]] && (( EXPECTED_MODULE_SIZE > 0 )) ||
+    die "Artifact has no valid stock struct module size."
+[[ "$EXPECTED_STOCK_CORE_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]] ||
+    die "Artifact has no valid stock brcmfmac srcversion."
+
+# Bind the package to the currently loaded stock module, not only to vermagic.
+STOCK_CORE_PATH="$(modinfo -k "$KVER" -n brcmfmac 2>/dev/null || true)"
+[[ -n "$STOCK_CORE_PATH" ]] || die "Cannot resolve the installed brcmfmac module."
+STOCK_CORE_PATH="$(realpath -e -- "$STOCK_CORE_PATH")"
+case "$STOCK_CORE_PATH" in
+    */kernel/*) ;;
+    *) die "The stock package brcmfmac is not selected; refusing to install over an existing override." ;;
+esac
+STOCK_CORE_SRCVERSION="$(modinfo -F srcversion "$STOCK_CORE_PATH" 2>/dev/null || true)"
+LOADED_CORE_SRCVERSION="$(cat /sys/module/brcmfmac/srcversion 2>/dev/null || true)"
+[[ "$STOCK_CORE_SRCVERSION" == "$EXPECTED_STOCK_CORE_SRCVERSION" ]] ||
+    die "Stock module srcversion mismatch: disk '$STOCK_CORE_SRCVERSION', artifact expects '$EXPECTED_STOCK_CORE_SRCVERSION'."
+[[ "$LOADED_CORE_SRCVERSION" == "$EXPECTED_STOCK_CORE_SRCVERSION" ]] ||
+    die "Currently loaded brcmfmac is not the expected stock module; reboot stock driver before installing."
+
+STOCK_CORE_ELF="$TMP/stock-brcmfmac.ko"
+case "$STOCK_CORE_PATH" in
+    *.ko.zst) zstd -q -d -c -- "$STOCK_CORE_PATH" > "$STOCK_CORE_ELF" ;;
+    *.ko.xz) xz -d -c -- "$STOCK_CORE_PATH" > "$STOCK_CORE_ELF" ;;
+    *.ko.gz) gzip -d -c -- "$STOCK_CORE_PATH" > "$STOCK_CORE_ELF" ;;
+    *.ko) cp -- "$STOCK_CORE_PATH" "$STOCK_CORE_ELF" ;;
+    *) die "Unsupported stock brcmfmac module compression: $STOCK_CORE_PATH" ;;
+esac
+STOCK_MODULE_SIZE="$("$REPO/scripts/module-struct-size.sh" "$STOCK_CORE_ELF")"
+CANDIDATE_MODULE_SIZE="$("$REPO/scripts/module-struct-size.sh" "$TMP/brcmfmac.ko")"
+[[ "$STOCK_MODULE_SIZE" == "$EXPECTED_MODULE_SIZE" ]] ||
+    die "Installed stock module struct size is $STOCK_MODULE_SIZE bytes; artifact expects $EXPECTED_MODULE_SIZE."
+[[ "$CANDIDATE_MODULE_SIZE" == "$EXPECTED_MODULE_SIZE" ]] ||
+    die "Candidate struct size is $CANDIDATE_MODULE_SIZE bytes; installed kernel expects $EXPECTED_MODULE_SIZE."
 
 EXPECTED_VERMAGIC="$(manifest_value kernel_vermagic)"
 ACTUAL_VERMAGIC="$(modinfo -F vermagic brcmfmac.ko)"

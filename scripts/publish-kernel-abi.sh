@@ -52,11 +52,48 @@ grep -q '^CONFIG_BRCMFMAC=m$' "$KDIR/.config" ||
 
 CORE_VERMAGIC="$(modinfo -k "$KVER" -F vermagic brcmfmac 2>/dev/null || true)"
 CORE_SRCVERSION="$(modinfo -k "$KVER" -F srcversion brcmfmac 2>/dev/null || true)"
+CORE_PATH="$(modinfo -k "$KVER" -n brcmfmac 2>/dev/null || true)"
 WCC_VERMAGIC="$(modinfo -k "$KVER" -F vermagic brcmfmac_wcc 2>/dev/null || true)"
 WCC_SRCVERSION="$(modinfo -k "$KVER" -F srcversion brcmfmac_wcc 2>/dev/null || true)"
 [[ "$CORE_VERMAGIC" == "$KVER "* ]] || die "Cannot verify stock brcmfmac vermagic for $KVER."
 [[ "$WCC_VERMAGIC" == "$KVER "* ]] || die "Cannot verify stock brcmfmac_wcc vermagic for $KVER."
+[[ "$CORE_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]] || die "Cannot verify stock brcmfmac srcversion."
 [[ "$WCC_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]] || die "Cannot verify installed brcmfmac_wcc srcversion."
+[[ -n "$CORE_PATH" ]] || die "Cannot resolve the installed stock brcmfmac module."
+CORE_PATH="$(realpath -e -- "$CORE_PATH")"
+case "$CORE_PATH" in
+    */kernel/*) ;;
+    *) die "Refusing to snapshot an override instead of the package-owned brcmfmac: $CORE_PATH" ;;
+esac
+LIVE_CORE_SRCVERSION="$(cat /sys/module/brcmfmac/srcversion 2>/dev/null || true)"
+[[ -n "$LIVE_CORE_SRCVERSION" && "$LIVE_CORE_SRCVERSION" == "$CORE_SRCVERSION" ]] ||
+    die "Loaded brcmfmac does not match the package-owned module on disk; boot stock driver and retry."
+
+mkdir -p "$WORK" "$REPO/reports"
+STOCK_CORE_ELF="$WORK/stock-brcmfmac.ko"
+case "$CORE_PATH" in
+    *.ko.zst)
+        command -v zstd >/dev/null 2>&1 || die "zstd is required to inspect the stock module."
+        zstd -q -d -c -- "$CORE_PATH" > "$STOCK_CORE_ELF"
+        ;;
+    *.ko.xz)
+        xz -d -c -- "$CORE_PATH" > "$STOCK_CORE_ELF"
+        ;;
+    *.ko.gz)
+        gzip -d -c -- "$CORE_PATH" > "$STOCK_CORE_ELF"
+        ;;
+    *.ko)
+        cp -- "$CORE_PATH" "$STOCK_CORE_ELF"
+        ;;
+    *)
+        die "Unsupported stock brcmfmac module compression: $CORE_PATH"
+        ;;
+esac
+[[ -s "$STOCK_CORE_ELF" ]] || die "Could not extract the stock brcmfmac ELF."
+STOCK_CORE_MODULE_SIZE="$("$REPO/scripts/module-struct-size.sh" "$STOCK_CORE_ELF")"
+[[ "$STOCK_CORE_MODULE_SIZE" =~ ^[0-9]+$ ]] && (( STOCK_CORE_MODULE_SIZE > 0 )) ||
+    die "Could not determine stock .gnu.linkonce.this_module size."
+rm -f -- "$STOCK_CORE_ELF"
 
 mkdir -p "$DEST/kernel-build-evidence"
 ABI="$DEST/kernel-build-evidence"
@@ -77,13 +114,16 @@ tar --format=gnu --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
     gzip -n > "$ABI/generated-build-headers.tar.gz"
 
 cat > "$ABI/metadata.txt" <<EOF
-artifact_format=1
+artifact_format=2
+abi_snapshot_format=2
 snapshot_type=kernel-abi-only
 kernel_release=$KVER
 kernel_dir=$KDIR
 kernel_dir_real=$(readlink -f "$KDIR")
 kernel_vermagic=$CORE_VERMAGIC
 kernel_core_srcversion=$CORE_SRCVERSION
+stock_core_srcversion=$CORE_SRCVERSION
+stock_core_module_size=$STOCK_CORE_MODULE_SIZE
 stock_wcc_vermagic=$WCC_VERMAGIC
 stock_wcc_srcversion=$WCC_SRCVERSION
 generated_headers_sha256=$(sha256sum "$ABI/generated-build-headers.tar.gz" | awk '{print $1}')
@@ -101,6 +141,8 @@ rm -rf "$WORK"
 printf 'Kernel ABI snapshot ready (no hardware mega-dump was run).\n'
 printf 'Kernel: %s\n' "$KVER"
 printf 'Core vermagic: %s\n' "$CORE_VERMAGIC"
+printf 'Core srcversion: %s\n' "$CORE_SRCVERSION"
+printf 'Stock struct module size: %s bytes\n' "$STOCK_CORE_MODULE_SIZE"
 printf 'WCC srcversion: %s\n' "$WCC_SRCVERSION"
 printf 'Archive: %s\n' "$ARCHIVE"
 printf '\nPublishing only this ABI archive to GitHub...\n'

@@ -26,6 +26,7 @@ jobs:
           bash -n megadump.sh
           bash -n scripts/collect-a1708-megadump.sh
           bash -n scripts/publish-kernel-abi.sh
+          bash -n scripts/module-struct-size.sh
           bash -n scripts/install-brcmfmac-test.sh
           bash -n scripts/rollback-stock-brcmfmac.sh
           bash -n scripts/check-brcmfmac-runtime.sh
@@ -60,14 +61,21 @@ jobs:
 
           KVER="$(meta kernel_release)"
           VERMAGIC="$(meta kernel_vermagic)"
+          CORE_SRCVERSION="$(meta stock_core_srcversion)"
+          CORE_MODULE_SIZE="$(meta stock_core_module_size)"
           WCC_SRCVERSION="$(meta stock_wcc_srcversion)"
           if [[ "$(meta snapshot_type)" != "kernel-abi-only" ||
-                -z "$KVER" || -z "$VERMAGIC" || -z "$WCC_SRCVERSION" ]]; then
-            echo "::error::Kernel ABI snapshot metadata is missing or malformed."
-            exit 1
+                "$(meta abi_snapshot_format)" != "2" ||
+                -z "$KVER" || -z "$VERMAGIC" || -z "$CORE_SRCVERSION" ||
+                -z "$CORE_MODULE_SIZE" || -z "$WCC_SRCVERSION" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ABI snapshot lacks the stock module-structure fingerprint. Publish a new snapshot with the updated scripts/publish-kernel-abi.sh."
+            exit 0
           fi
           [[ "$KVER" =~ ^[A-Za-z0-9._+-]+$ ]]
           [[ "$VERMAGIC" == "$KVER "* ]]
+          [[ "$CORE_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]]
+          [[ "$CORE_MODULE_SIZE" =~ ^[0-9]+$ ]] && (( CORE_MODULE_SIZE > 0 ))
           [[ "$WCC_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]]
 
           REQUIRED="$ABI_DIR/kernel.config $ABI_DIR/Module.symvers $ABI_DIR/include-config-auto.conf $ABI_DIR/include-config-kernel.release $ABI_DIR/include-generated-autoconf.h $ABI_DIR/include-generated-utsrelease.h $ABI_DIR/include-generated-bounds.h $ABI_DIR/include-generated-asm-offsets.h $ABI_DIR/generated-build-headers.tar.gz"
@@ -83,12 +91,16 @@ jobs:
           echo "abi_dir=$ABI_DIR" >> "$GITHUB_OUTPUT"
           echo "kver=$KVER" >> "$GITHUB_OUTPUT"
           echo "vermagic=$VERMAGIC" >> "$GITHUB_OUTPUT"
+          echo "stock_core_srcversion=$CORE_SRCVERSION" >> "$GITHUB_OUTPUT"
+          echo "stock_core_module_size=$CORE_MODULE_SIZE" >> "$GITHUB_OUTPUT"
           echo "wcc_srcversion=$WCC_SRCVERSION" >> "$GITHUB_OUTPUT"
-          echo "Using reusable kernel ABI snapshot for: $KVER"
+          echo "Using reusable exact ABI snapshot for: $KVER"
+          echo "Expected stock brcmfmac srcversion: $CORE_SRCVERSION"
+          echo "Expected struct module size: $CORE_MODULE_SIZE bytes"
 
       - name: Skip artifact when no exact ABI snapshot exists
         if: steps.abi.outputs.ready != 'true'
-        run: echo "No installable artifact produced. Publish the one-time ABI-only snapshot with scripts/publish-kernel-abi.sh; do not rerun the hardware mega-dump."
+        run: echo "No installable artifact produced. Publish a new ABI-only snapshot with scripts/publish-kernel-abi.sh; do not rerun the hardware mega-dump."
 
       - name: Fetch CachyOS source
         if: steps.abi.outputs.ready == 'true'
@@ -96,18 +108,6 @@ jobs:
           set -euxo pipefail
           git clone --filter=blob:none --single-branch --branch cachyos-7.4.0-5 https://github.com/CachyOS/linux.git linux
           echo "CACHYOS_SOURCE_SHA=$(git -C linux rev-parse HEAD)" >> "$GITHUB_ENV"
-
-      - name: Apply maintained driver patches
-        if: steps.abi.outputs.ready == 'true'
-        run: |
-          set -euxo pipefail
-          git -C linux apply --check "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
-          git -C linux apply "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
-          git -C linux apply --check "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
-          git -C linux apply "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
-          MODDIR="$GITHUB_WORKSPACE/linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
-          patch --dry-run -p7 -d "$MODDIR" < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
-          patch -p7 -d "$MODDIR" < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
 
       - name: Prepare Kbuild tools and overlay the laptop ABI snapshot
         if: steps.abi.outputs.ready == 'true'
@@ -135,11 +135,55 @@ jobs:
           [[ "$(cat include/config/kernel.release)" == "$TARGET_KVER" ]]
           touch include/config/auto.conf include/generated/autoconf.h
 
-      - name: Compile with strict MODPOST and verify ABI
+      - name: Build and verify the unpatched stock-source baseline
         if: steps.abi.outputs.ready == 'true'
         env:
-          ABI_DIR: ${{ steps.abi.outputs.abi_dir }}
           EXPECTED_VERMAGIC: ${{ steps.abi.outputs.vermagic }}
+          EXPECTED_CORE_SRCVERSION: ${{ steps.abi.outputs.stock_core_srcversion }}
+          EXPECTED_MODULE_SIZE: ${{ steps.abi.outputs.stock_core_module_size }}
+          EXPECTED_WCC_SRCVERSION: ${{ steps.abi.outputs.wcc_srcversion }}
+        run: |
+          set -euo pipefail
+          MODDIR="$GITHUB_WORKSPACE/linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+          make -C "$GITHUB_WORKSPACE/linux" M="$MODDIR" LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG -j"$(nproc)" modules 2>&1 | tee "$RUNNER_TEMP/brcmfmac-baseline-build.log"
+          if grep -E 'WARNING: modpost:|ERROR: modpost:|undefined!' "$RUNNER_TEMP/brcmfmac-baseline-build.log"; then
+            echo "::error::Baseline MODPOST warnings or unresolved symbols found."
+            exit 1
+          fi
+          CORE="$MODDIR/brcmfmac.ko"
+          WCC="$MODDIR/wcc/brcmfmac-wcc.ko"
+          test -s "$CORE" && test -s "$WCC"
+          BASELINE_VERMAGIC="$(modinfo -F vermagic "$CORE")"
+          BASELINE_SRCVERSION="$(modinfo -F srcversion "$CORE")"
+          BASELINE_WCC_SRCVERSION="$(modinfo -F srcversion "$WCC")"
+          BASELINE_MODULE_SIZE="$(scripts/module-struct-size.sh "$CORE")"
+          [[ "$BASELINE_VERMAGIC" == "$EXPECTED_VERMAGIC" ]] ||
+            { echo "::error::Unpatched vermagic mismatch."; exit 1; }
+          [[ "$BASELINE_SRCVERSION" == "$EXPECTED_CORE_SRCVERSION" ]] ||
+            { echo "::error::Unpatched source does not reproduce the installed stock brcmfmac srcversion."; exit 1; }
+          [[ "$BASELINE_MODULE_SIZE" == "$EXPECTED_MODULE_SIZE" ]] ||
+            { echo "::error::Unpatched .gnu.linkonce.this_module size does not match the running kernel."; exit 1; }
+          [[ "$BASELINE_WCC_SRCVERSION" == "$EXPECTED_WCC_SRCVERSION" ]] ||
+            { echo "::error::Unpatched WCC srcversion mismatch."; exit 1; }
+          echo "Unpatched stock-source baseline verified: srcversion=$BASELINE_SRCVERSION, struct_size=$BASELINE_MODULE_SIZE bytes, WCC=$BASELINE_WCC_SRCVERSION"
+
+      - name: Apply maintained driver patches
+        if: steps.abi.outputs.ready == 'true'
+        run: |
+          set -euxo pipefail
+          git -C linux apply --check "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
+          git -C linux apply "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
+          git -C linux apply --check "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
+          git -C linux apply "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
+          MODDIR="$GITHUB_WORKSPACE/linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+          patch --dry-run -p7 -d "$MODDIR" < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
+          patch -p7 -d "$MODDIR" < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
+
+      - name: Compile patched module with strict MODPOST and verify runtime-size ABI
+        if: steps.abi.outputs.ready == 'true'
+        env:
+          EXPECTED_VERMAGIC: ${{ steps.abi.outputs.vermagic }}
+          EXPECTED_MODULE_SIZE: ${{ steps.abi.outputs.stock_core_module_size }}
           EXPECTED_WCC_SRCVERSION: ${{ steps.abi.outputs.wcc_srcversion }}
         run: |
           set -euo pipefail
@@ -155,12 +199,16 @@ jobs:
           CORE_VERMAGIC="$(modinfo -F vermagic "$CORE")"
           CORE_SRCVERSION="$(modinfo -F srcversion "$CORE")"
           WCC_SRCVERSION_BUILT="$(modinfo -F srcversion "$WCC")"
+          MODULE_SIZE="$(scripts/module-struct-size.sh "$CORE")"
           [[ "$CORE_VERMAGIC" == "$EXPECTED_VERMAGIC" ]]
           [[ -n "$CORE_SRCVERSION" ]]
           [[ "$WCC_SRCVERSION_BUILT" == "$EXPECTED_WCC_SRCVERSION" ]]
+          [[ "$MODULE_SIZE" == "$EXPECTED_MODULE_SIZE" ]] ||
+            { echo "::error::Patched module struct size differs from the verified stock kernel."; exit 1; }
           echo "CORE_MODULE=$CORE" >> "$GITHUB_ENV"
           echo "CORE_VERMAGIC=$CORE_VERMAGIC" >> "$GITHUB_ENV"
           echo "CORE_SRCVERSION=$CORE_SRCVERSION" >> "$GITHUB_ENV"
+          echo "CORE_MODULE_SIZE=$MODULE_SIZE" >> "$GITHUB_ENV"
           echo "BUILT_WCC_SRCVERSION=$WCC_SRCVERSION_BUILT" >> "$GITHUB_ENV"
 
       - name: Create strict exact-ABI package
@@ -169,6 +217,8 @@ jobs:
           ABI_DIR: ${{ steps.abi.outputs.abi_dir }}
           TARGET_KVER: ${{ steps.abi.outputs.kver }}
           TARGET_VERMAGIC: ${{ steps.abi.outputs.vermagic }}
+          TARGET_CORE_SRCVERSION: ${{ steps.abi.outputs.stock_core_srcversion }}
+          TARGET_MODULE_SIZE: ${{ steps.abi.outputs.stock_core_module_size }}
           TARGET_WCC_SRCVERSION: ${{ steps.abi.outputs.wcc_srcversion }}
         run: |
           set -euo pipefail
@@ -177,7 +227,7 @@ jobs:
           hash() { sha256sum "$1" | awk '{print $1}'; }
           PATCHSET_HASH="$(cat patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch patches/0003-brcmfmac-expose-sta-info-tx-retries.patch | sha256sum | awk '{print $1}')"
           cat > dist/MANIFEST.txt <<EOF
-          artifact_format=1
+          artifact_format=2
           installable=true
           build_type=exact-kernel-abi
           driver_module=brcmfmac
@@ -186,13 +236,15 @@ jobs:
           kernel_release=$TARGET_KVER
           kernel_vermagic=$TARGET_VERMAGIC
           module_srcversion=$CORE_SRCVERSION
+          stock_core_srcversion=$TARGET_CORE_SRCVERSION
+          module_struct_size=$CORE_MODULE_SIZE
           stock_wcc_srcversion=$TARGET_WCC_SRCVERSION
           built_wcc_srcversion=$BUILT_WCC_SRCVERSION
           module_sha256=$(hash dist/brcmfmac.ko)
           kernel_config_sha256=$(hash "$ABI_DIR/kernel.config")
           module_symvers_sha256=$(hash "$ABI_DIR/Module.symvers")
           include_config_auto_sha256=$(hash "$ABI_DIR/include-config-auto.conf")
-          include_config_kernel_release_sha256=$(hash "$ABI_DIR/include-config-kernel.release")
+          include_config_kernel_release_sha256=$(hash "$ABI_DIR/include-config.kernel.release")
           include_generated_autoconf_sha256=$(hash "$ABI_DIR/include-generated-autoconf.h")
           include_generated_utsrelease_sha256=$(hash "$ABI_DIR/include-generated-utsrelease.h")
           include_generated_bounds_sha256=$(hash "$ABI_DIR/include-generated-bounds.h")
