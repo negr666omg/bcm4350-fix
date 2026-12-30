@@ -340,17 +340,51 @@ sed -E \
     "$RAW" > "$REPORT"
 rm -f "$RAW"
 
-# Evidence needed to reproduce an external-module build on CI. Do not copy
-# compile.h because some kernel builds embed the builder's host/user there.
+# Exact-kernel build evidence for a strict GitHub Actions external-module build.
+# Never copy compile.h or Kbuild .cmd files: they may disclose local host/user paths.
 copy_if_readable "$KDIR/.config" "$BUILD_EVIDENCE/kernel.config"
 copy_if_readable "$KDIR/Module.symvers" "$BUILD_EVIDENCE/Module.symvers"
 copy_if_readable "$KDIR/include/config/auto.conf" "$BUILD_EVIDENCE/include-config-auto.conf"
+copy_if_readable "$KDIR/include/config/kernel.release" "$BUILD_EVIDENCE/include-config-kernel.release"
 copy_if_readable "$KDIR/include/generated/autoconf.h" "$BUILD_EVIDENCE/include-generated-autoconf.h"
 copy_if_readable "$KDIR/include/generated/utsrelease.h" "$BUILD_EVIDENCE/include-generated-utsrelease.h"
 copy_if_readable "$KDIR/include/generated/bounds.h" "$BUILD_EVIDENCE/include-generated-bounds.h"
 copy_if_readable "$KDIR/include/generated/asm-offsets.h" "$BUILD_EVIDENCE/include-generated-asm-offsets.h"
-printf 'KVER=%s\nKDIR=%s\nKDIR_REAL=%s\n' "$KVER" "$KDIR" "$(readlink -f "$KDIR" 2>/dev/null || true)" > "$BUILD_EVIDENCE/metadata.txt"
-printf 'Source tree: cachyos-7.4.0-5/ (repo-local, ignored by Git)\n' >> "$BUILD_EVIDENCE/metadata.txt"
+
+if [ -d "$KDIR/include/config" ] &&
+   [ -d "$KDIR/include/generated" ] &&
+   [ -d "$KDIR/arch/x86/include/generated" ]; then
+    tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+        --exclude='compile.h' --exclude='*.cmd' \
+        -cf - -C "$KDIR" include/config include/generated arch/x86/include/generated |
+        gzip -n > "$BUILD_EVIDENCE/generated-build-headers.tar.gz"
+else
+    printf 'Missing generated header directories in KDIR.\n' \
+        > "$BUILD_EVIDENCE/generated-build-headers.MISSING"
+fi
+
+printf 'KVER=%s\nKDIR=%s\nKDIR_REAL=%s\n' \
+    "$KVER" "$KDIR" "$(readlink -f "$KDIR" 2>/dev/null || true)" \
+    > "$BUILD_EVIDENCE/metadata.txt"
+printf 'BRCMFMAC_SRCVERSION=%s\n' \
+    "$(cat /sys/module/brcmfmac/srcversion 2>/dev/null || modinfo -F srcversion brcmfmac 2>/dev/null || true)" \
+    >> "$BUILD_EVIDENCE/metadata.txt"
+printf 'BRCMFMAC_VERMAGIC=%s\n' \
+    "$(modinfo -F vermagic brcmfmac 2>/dev/null || true)" \
+    >> "$BUILD_EVIDENCE/metadata.txt"
+printf 'WCC_SRCVERSION=%s\n' \
+    "$(cat /sys/module/brcmfmac_wcc/srcversion 2>/dev/null || modinfo -F srcversion brcmfmac_wcc 2>/dev/null || true)" \
+    >> "$BUILD_EVIDENCE/metadata.txt"
+printf 'WCC_VERMAGIC=%s\n' \
+    "$(modinfo -F vermagic brcmfmac_wcc 2>/dev/null || true)" \
+    >> "$BUILD_EVIDENCE/metadata.txt"
+if [ -s "$BUILD_EVIDENCE/generated-build-headers.tar.gz" ]; then
+    printf 'GENERATED_HEADERS_SHA256=%s\n' \
+        "$(sha256sum "$BUILD_EVIDENCE/generated-build-headers.tar.gz" | awk '{print $1}')" \
+        >> "$BUILD_EVIDENCE/metadata.txt"
+fi
+printf 'Source tree: cachyos-7.4.0-5/ (repo-local, ignored by Git)\n' \
+    >> "$BUILD_EVIDENCE/metadata.txt"
 
 (
     cd "$DEST"
