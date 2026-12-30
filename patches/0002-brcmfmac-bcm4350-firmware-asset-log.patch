@@ -13,26 +13,28 @@ in the kernel log, which is needed before attempting an Apple-specific
 firmware-selection change.
 
 ---
- drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c | 16 +++++++++++++++++
- 1 file changed, 16 insertions(+)
+ drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c | 18 +++++++++++++++++++++++++++++
+ 1 file changed, 18 insertions(+)
 
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
-@@ -2179,6 +2179,22 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
+@@ -2179,6 +2179,24 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
  	 */
  	brcmf_pcie_adjust_ramsize(devinfo, (u8 *)fw->data, fw->size);
  
 +	if (devinfo->ci->chip == BRCM_CC_4350_CHIP_ID)
-+		brcmf_info("BCM4350 assets: fw=%s size=%zu reset=%#x "
-+			   "TCM=%#x+%#x NVRAM=%u CLM=%zu TXCAP=%zu "
-+			   "board=%s antenna=%s OTP=%u\n",
++		brcmf_info("BCM4350 assets: fw=%s (%zu) reset=%#x "
++			   "nvram=%s (%u) clm=%s (%zu) txcap=%s (%zu) "
++			   "TCM=%#x+%#x board=%s antenna=%s OTP=%u\n",
 +			   devinfo->fw_name, fw->size,
 +			   fw->size >= sizeof(__le32) ? get_unaligned_le32(fw->data) : 0,
-+			   devinfo->ci->rambase, devinfo->ci->ramsize,
-+			   nvram_len,
++			   devinfo->nvram_name, nvram_len,
++			   devinfo->clm_name,
 +			   devinfo->clm_fw ? devinfo->clm_fw->size : 0,
++			   devinfo->txcap_name,
 +			   devinfo->txcap_fw ? devinfo->txcap_fw->size : 0,
++			   devinfo->ci->rambase, devinfo->ci->ramsize,
 +			   devinfo->settings->board_type ?
 +				devinfo->settings->board_type : "unknown",
 +			   devinfo->settings->antenna_sku ?
