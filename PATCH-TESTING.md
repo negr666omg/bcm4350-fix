@@ -113,7 +113,7 @@ The patch contexts have been checked against the source files for all listed ref
 
 ## 10. Clean upstream functional patch
 
-`patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch` is a separate, smaller functional candidate. It contains only the STA_INFO v7 HT/VHT rate decoder and legacy fallback; it intentionally omits the association logging and firmware asset logging.
+`patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch` is a separate, smaller functional candidate. It contains only the STA_INFO v7 HT/VHT rate decoder and legacy fallback; it intentionally omits the association logging and firmware asset logging. It accepts VHT MCS 0–11 because cfg80211 supports indices through 11, while HT MCS 32 falls back to legacy because cfg80211's HT bitrate calculator rejects MCS >=32.
 
 Do **not** apply this patch on top of diagnostic patch 0001: both change the same `cfg80211.c` logic. To test it, use a fresh disposable source copy and apply only this upstream patch:
 
