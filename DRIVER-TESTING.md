@@ -13,6 +13,8 @@ cd ~/bcm4350-fix
 git switch dev/bcm4350-investigation
 git pull --ff-only origin dev/bcm4350-investigation
 ./scripts/publish-kernel-abi.sh
+
+Run this command as your normal user, **without sudo**. It creates and commits the archive through your own Git credentials; invoking it through sudo can leave root-owned files in `.git` or cause authentication problems.
 ```
 
 This script captures only the running kernel .config, Module.symvers, generated Kbuild headers, stock core/WCC module identities, and the stock package module's `.gnu.linkonce.this_module` section size. It verifies that the loaded core module matches the package-owned module on disk. It does not publish the module binary or repeat hardware collection. It does not repeat DMI/PCIe/hardware inventory, query Wi-Fi, scan networks or collect kernel logs.

@@ -14,6 +14,7 @@ DEST="$WORK/kernel-abi-$STAMP"
 ARCHIVE="$REPO/reports/kernel-abi-$STAMP.tar.gz"
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+[[ "$EUID" -ne 0 ]] || die "Run as your normal user, without sudo; this script writes and pushes Git files using your user account."
 need_file() { [[ -s "$1" ]] || die "Required kernel build file missing or unreadable: $1"; }
 
 [[ -d "$REPO/.git" ]] || die "Run this from ~/bcm4350-fix."
