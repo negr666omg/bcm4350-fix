@@ -10,7 +10,7 @@ mkdir -p "$(dirname "$OUT")" || exit 1
 redact() {
     sed -E \
         -e 's/([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}/<MAC>/g' \
-        -e 's/^(SSID|ssid):.*/\1: <redacted>/I'
+        -e '/SSID/I s/.*/<SSID-bearing line redacted>/'
 }
 
 {
