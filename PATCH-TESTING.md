@@ -124,3 +124,8 @@ Do **not** apply this patch on top of diagnostic patch 0001: both change the sam
 Then build using the same KDIR/LLVM settings described above. This clean patch has not yet been compiled; the earlier successful `.ko` build used diagnostic patches 0001 and 0002.
 
 GitHub Actions also checks the clean upstream patch against the same source-ref matrix. A successful apply check confirms patch applicability only, not a successful build or runtime operation.
+
+
+## 11. Apple kext static-analysis report
+
+The GitHub Actions workflow `apple-kext-analysis.yml` completed successfully against the retained root `AirPortBrcmNIC` file. It produced the `apple-bcm4350-kext-analysis` artifact and the source-level summary is committed in `APPLE-KEXT-STATIC-ANALYSIS.md`. This is static analysis only; no Apple kext code is executed.
