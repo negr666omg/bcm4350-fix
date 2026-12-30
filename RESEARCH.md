@@ -466,3 +466,47 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 - tracepoint.h / tracepoint.c plus debug.h / debug.c: driver tracing and diagnostics.
 - core.c: runtime feature setup including ARP/ND offloads.
 - Keep new diagnostics read-only and avoid disconnect/reconnect, module reload, or unverified firmware substitution until a specific hypothesis is backed by collected evidence.
+
+
+## 2026-12-29 — upstream Linux portability review
+
+### Confirmed upstream reporting gap across supported kernel lines
+- Reviewed the actual upstream/stable brcmfmac source snapshots: torvalds/linux v7.4; gregkh/linux v7.3.11, v6.18.71, v6.12.123, v6.6.166, and v6.1.196.
+- In every checked fwil_types.h, struct brcmf_sta_info_le contains the version-7 tx_rspec and rx_rspec fields.
+- In every checked cfg80211.c, brcmf_cfg80211_get_station() still assigns tx_rate/rx_rate to rate_info.legacy rather than decoding the v7 ratespec fields. The reporting gap is therefore present in upstream stable/mainline code, not just the CachyOS source.
+- The existing source supports a portable source-patch approach: use the version and returned length before reading the ratespec fields, and retain legacy fallback for older/unsupported station-info responses.
+
+### Patch context matrix and 6.18 compatibility adjustment
+- The first hunk of patch 0001 originally anchored itself to the get_station() signature taking struct wireless_dev *wdev. Linux 6.18 uses a different signature (struct net_device *ndev), even though the helper belongs at the same point after get_station_ibss().
+- The hunk was narrowed to use the end of get_station_ibss() and the next static s32 declaration as its anchor. This removes the unnecessary function-parameter dependency without changing generated C code.
+- After this adjustment, all old-side hunk contexts for patches 0001 and 0002 were found verbatim in the following source snapshots: CachyOS/linux cachyos-7.4.0-5; torvalds/linux v7.4; gregkh/linux v7.3.11, v6.18.71, v6.12.123, v6.6.166, and v6.1.196.
+- This was a source-context comparison using the fetched source text. It is not a substitute for git apply --check. A GitHub Actions workflow was added to run the real git apply --check command against all seven source refs.
+
+### Universal Linux integration decision
+- Do not fork brcmfmac into a CachyOS-only driver and do not distribute one supposedly universal prebuilt brcmfmac.ko. Kernel modules are built for a specific kernel ABI/configuration and may also depend on symbol versions and signing policy.
+- Keep the work as source patches to the in-tree drivers/net/wireless/broadcom/brcm80211/brcmfmac implementation. This lets Arch, Debian, Fedora, Ubuntu, CachyOS and other distributions integrate the same code in their respective kernel packages when patch application and build compatibility are confirmed.
+- The local KCFLAGS=-DDEBUG flag is required only because the user's test invokes M= directly on the brcmfmac subdirectory and bypasses the parent brcm80211/Makefile. It is not part of the driver patch and is not required for a normal in-tree kernel build.
+- UNIVERSAL_LINUX.md now documents the integration model, compatibility targets, patch responsibilities, and distinction between source compatibility and compile/runtime validation.
+
+### GitHub Actions compatibility matrix
+- Added .github/workflows/patch-compat.yml. It checks out the patch repository and sparsely fetches only the brcmfmac directory from seven kernel source refs, then runs git apply --check for both patches.
+- Matrix refs: CachyOS cachyos-7.4.0-5; upstream v7.4; stable/LTS v7.3.11, v6.18.71, v6.12.123, v6.6.166, and v6.1.196.
+- The workflow is an apply-compatibility check only. It does not claim that the module has been compiled or runtime-tested on every kernel in the matrix. The only complete module compile so far is the user's 7.4.0-6-cachyos build.
+
+### Independent BCM4350 reverse-engineering reference: OpenBCM
+- Reviewed serejaishkin/OpenBCM, especially README.md, REVERSE_ENGINEERING.md, RE_FINDINGS.md, docs/FULLMAC_PLAN.md, firmware/fullmac/README.md, and itlwm/hal_bcm/D11Phy.cpp / D11Phy.hpp.
+- OpenBCM supports PCI 14e4:43a3 in a macOS host-driven SoftMAC implementation. It also contains experimental FullMAC work based on Linux firmware blobs. This is a separate macOS driver project, not a Linux brcmfmac fork.
+- Its reverse-engineering notes explicitly separate Apple offload/olmsg from Linux FullMAC BCDC/msgbuf transport. The notes state that Linux brcmfmac is FullMAC and does not directly program the BCM4350 AC-PHY channel registers from the host.
+- OpenBCM's D11Phy.cpp and D11Phy.hpp explicitly label PHY register addresses, initialization values, channel values and RSSI logic as placeholders. Do not copy these values into Linux or treat them as measured hardware facts.
+- OpenBCM documents Linux WLC ioctl/iovar constants and an escan flow, but explicitly notes that Linux dcmd/BCDC message IDs may not map to Apple dlimage/olmsg message IDs. Treat this as a possible research direction only; first validate a harmless read-only firmware query before assuming protocol equivalence.
+- OpenBCM's useful value for this project is its analysis map and protocol separation, not transplanting its custom macOS driver code.
+
+### User-supplied Apple kext policy
+- The user explicitly requested that the root AirPortBrcmNIC binary remain in the repository as an analysis input. It is retained and must not be deleted or replaced. It is a host-driver executable, not a Linux firmware file.
+- The Apple 7.77 dlarray finding remains unchanged: it is an offload-core image and not a drop-in brcmfmac4350c2-pcie.bin.
+
+### Next work
+1. Inspect the result of the GitHub Actions apply-check matrix and fix any real git-apply incompatibilities it finds.
+2. Review the patch code for upstream-quality details and prepare separate, narrowly scoped kernel patches; do not claim upstream acceptance until submitted and reviewed.
+3. Use brcmfmac tracepoints and non-disruptive reads to collect live association/ratespec/firmware evidence before any runtime change.
+4. Continue comparing Apple kext routines with Linux only where transport, firmware format and data structures can be identified with confidence.
