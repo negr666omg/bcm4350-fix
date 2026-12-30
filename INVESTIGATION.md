@@ -420,3 +420,37 @@ Conclusion:
 - No module was produced by this failed invocation; no install, module replacement, reload or reboot was performed.
 - Next: inspect the available Clang/LLVM executable names and versions. Kernel build used Clang 23.1.7. Use Kbuild's documented `LLVM=1` or versioned `LLVM=-23` only after confirming the corresponding Clang and LLVM utilities are present and in PATH. Do not retry with GCC or install any module yet.
 - Kernel documentation for external Kbuild LLVM selection: `make LLVM=1`; version suffix supported via `LLVM=-23`. See https://www.kernel.org/doc/html/next/kbuild/llvm.html.
+
+
+## 15. LLVM toolchain availability — 2026-12-30
+
+User checked the host toolchain. Results:
+
+```text
+clang:       /usr/bin/clang
+clang-23:    /usr/bin/clang-23
+clang++:     /usr/bin/clang++
+clang++-23:  not found
+
+ld.lld:      /usr/bin/ld.lld
+ld.lld-23:   not found
+llvm-ar:     /usr/bin/llvm-ar
+llvm-nm:     /usr/bin/llvm-nm
+llvm-objcopy: /usr/bin/llvm-objcopy
+llvm-objdump: /usr/bin/llvm-objdump
+llvm-readelf: /usr/bin/llvm-readelf
+llvm-ar-23 / llvm-nm-23 / llvm-objcopy-23 / llvm-objdump-23 / llvm-readelf-23: not found
+```
+
+Versions/packages:
+```text
+clang version 23.1.7
+clang 23.1.7-3
+llvm 23.1.7-3
+lld 23.1.7-3
+```
+
+Conclusion:
+- The required Clang 23.1.7 and LLVM utilities are installed under unversioned executable names.
+- Use Kbuild `LLVM=1` (not `LLVM=-23`, because version-suffixed binutils are not present).
+- No module build/install/load/reboot was performed in this check.
