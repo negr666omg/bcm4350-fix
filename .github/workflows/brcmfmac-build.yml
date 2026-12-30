@@ -28,6 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           bash -n scripts/collect-brcmfmac-diagnostics.sh
+          bash -n scripts/build-local-brcmfmac.sh
           grep -q 'BRCMF_RSPEC_ENCODING_MASK.*0x03000000' \
             patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch
           grep -q 'BRCMF_RSPEC_ENCODING_MASK.*0x03000000' \
