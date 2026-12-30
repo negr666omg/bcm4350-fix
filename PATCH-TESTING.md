@@ -1,0 +1,76 @@
+# Patch test procedure
+
+Current candidate patches are on the branch dev/bcm4350-investigation. They are **experimental and not yet compiled**. First run the apply check and module build; do not install or load them on the live system yet.
+
+## 1. Get the branch
+
+    git clone --single-branch --branch dev/bcm4350-investigation \
+      https://github.com/negr666omg/bcm4350-fix.git ~/bcm4350-fix
+
+## 2. Make a disposable copy of the exact CachyOS source
+
+The target source is the one already examined: CachyOS/linux ref cachyos-7.4.0-5, corresponding to the user's 7.4.0-6-cachyos package.
+
+    cp -a ~/Downloads/cachyos-7.4.0-5 \
+      ~/Downloads/cachyos-7.4.0-5-bcm4350-test
+
+    cd ~/Downloads/cachyos-7.4.0-5-bcm4350-test
+
+## 3. Check and apply both patches
+
+Run the check first. It must complete without errors:
+
+    git apply --check ~/bcm4350-fix/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch
+    git apply --check ~/bcm4350-fix/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch
+
+Only after both checks succeed:
+
+    git apply ~/bcm4350-fix/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch
+    git apply ~/bcm4350-fix/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch
+
+If either check fails, stop and send the full error output. Do not use --reject, --3way, or manually force hunks; the source revision must match exactly.
+
+## 4. Build only the brcmfmac module
+
+Use the headers/build tree for the currently running kernel:
+
+    KDIR="/usr/lib/modules/$(uname -r)/build"
+    MODDIR="$HOME/Downloads/cachyos-7.4.0-5-bcm4350-test/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+
+    test -f "$KDIR/Makefile"
+    test -f "$KDIR/Module.symvers"
+    grep '^CONFIG_BRCMFMAC=' "$KDIR/.config"
+    make -C "$KDIR" M="$MODDIR" modules
+
+Then check the artifact:
+
+    modinfo "$MODDIR/brcmfmac.ko" | grep -E 'filename|version|vermagic|signer'
+
+If the module path or target differs, stop and report the exact output rather than guessing another module path. The current kernel must be 7.4.0-6-cachyos for this test procedure.
+
+## 5. What the patches do
+
+Patch 0001:
+- Reads STA_INFO version 7 tx_rspec/rx_rspec only after checking the returned version and structure length.
+- Maps Broadcom HT/VHT MCS, bandwidth, NSS (VHT), and SGI to Linux rate_info.
+- Retains the old legacy fallback for older versions and unsupported encodings.
+- Logs association request/response HT Capabilities and HT Operation elements.
+
+Patch 0002:
+- Logs the main firmware file name, size, reset vector, TCM base/size, NVRAM/CLM/TXCAP sizes, board type, antenna SKU, and OTP-valid state for BCM4350.
+- Does not change firmware selection or firmware download.
+
+Neither patch forces HT40, modifies transmit power, changes regulatory limits, or alters the firmware image. The first test objective is to learn whether the reported 6/18 Mbit/s rates were incorrectly labelled as legacy and to capture actual association HT parameters.
+
+## 6. Do not install yet
+
+No live module replacement is part of this test. Do not unload brcmfmac or disconnect/reconnect NetworkManager to test these patches. Once the apply check and build succeed, review the compiler output and resulting module metadata before planning a reversible reboot-based test.
+
+## 7. Output to send back
+
+Send:
+- output of both git apply --check commands;
+- complete module build output if it fails, or the final build summary if it succeeds;
+- output of the modinfo command.
+
+Do not upload proprietary Apple firmware or the AirPortBrcmNIC kext to this repository.
