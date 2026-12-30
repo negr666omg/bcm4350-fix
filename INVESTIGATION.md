@@ -162,3 +162,128 @@ Not yet known:
 
 Add future entries with timestamp, exact command, and complete unedited output. Keep interpretations in a separate paragraph below each raw block.
 
+
+
+## 12. New live snapshot — 2026-12-30
+
+Command set: loaded/installed module check, `iw dev wlan0 link`, `iw dev wlan0 station dump`, `iw dev wlan0 survey dump`, nearby BSS scan.
+
+### Driver identity
+
+```text
+7.4.0-6-cachyos
+loaded brcmfmac srcversion: 099C962907CEF43231D3E4D
+installed brcmfmac path:
+/lib/modules/7.4.0-6-cachyos/kernel/drivers/net/wireless/broadcom/brcm80211/brcmfmac/brcmfmac.ko.zst
+installed brcmfmac srcversion: 099C962907CEF43231D3E4D
+```
+
+Conclusion: the running module is the stock installed module, not the rebuilt source containing STA_INFO v7 decoder or association-IE diagnostics.
+
+### Current association
+
+```text
+Connected to 50:ff:20:bd:e5:67 (on wlan0)
+SSID: Keenetic-5623
+freq: 2452.0
+RX: 135461962 bytes (160108 packets)
+TX: 51700798 bytes (64447 packets)
+signal: -42 dBm
+rx bitrate: 6.0 MBit/s
+tx bitrate: 18.0 MBit/s
+bss flags: short-slot-time
+dtim period: 1
+beacon int: 100
+
+Station 50:ff:20:bd:e5:67 (on wlan0)
+authorized: yes
+authenticated: yes
+associated: yes
+WMM/WME: yes
+inactive time: 0 ms
+rx bytes: 135461962
+rx packets: 160108
+tx bytes: 51700798
+tx packets: 64447
+tx failed: 0
+signal: -42 dBm
+tx bitrate: 18.0 MBit/s
+rx bitrate: 6.0 MBit/s
+DTIM period: 1
+beacon interval: 100
+short slot time: yes
+connected time: 4178 seconds
+```
+
+Important: these 6/18 Mbit/s figures are still from stock brcmfmac and may be the legacy-only reporting defect documented above. The station dump did not expose TX retries in this snapshot; tx_failed was 0.
+
+### Survey
+
+`iw dev wlan0 survey dump` returned no output. No channel busy/noise counters were supplied by the current driver in this command.
+
+### Nearby BSS snapshot
+
+```text
+BSS 50:ff:20:bd:e5:67(on wlan0) -- associated
+    freq: 2452.0
+    signal: -41.00 dBm
+    SSID: Keenetic-5623
+    HT operation:
+BSS 14:c2:4d:18:41:51(on wlan0)
+    freq: 2422.0
+    signal: -68.00 dBm
+    SSID: MTS_HOME_1CE0
+    HT operation:
+BSS 38:6b:1c:8d:78:12(on wlan0)
+    freq: 2427.0
+    signal: -47.00 dBm
+    SSID: MERCUSYS_7813
+    HT operation:
+BSS f8:f0:82:b3:48:fb(on wlan0)
+    freq: 2422.0
+    signal: -54.00 dBm
+    SSID: SNR-CPE-48F9
+    HT operation:
+BSS 00:eb:d8:50:b3:97(on wlan0)
+    freq: 2422.0
+    signal: -81.00 dBm
+    SSID: MERCUSYS_B397
+    HT operation:
+BSS b4:ef:30:0d:ea:5f(on wlan0)
+    freq: 2432.0
+    signal: -53.00 dBm
+    SSID: MTS_HOME_3980
+BSS b4:ef:30:0d:f3:5e(on wlan0)
+    freq: 2432.0
+    signal: -53.00 dBm
+BSS 70:f8:2b:2a:95:f8(on wlan0)
+    freq: 2437.0
+    signal: -66.00 dBm
+    SSID: oso25
+BSS e4:18:6b:1f:d7:04(on wlan0)
+    freq: 2447.0
+    signal: -63.00 dBm
+    SSID: Net
+BSS e6:18:6b:1f:d7:04(on wlan0)
+    freq: 2447.0
+    signal: -62.00 dBm
+    SSID: net-cam
+BSS 52:ff:20:fb:15:b4(on wlan0)
+    freq: 2452.0
+    signal: -57.00 dBm
+BSS 50:ff:20:fb:15:b4(on wlan0)
+    freq: 2452.0
+    signal: -61.00 dBm
+    SSID: 584
+```
+
+Interpretation:
+- The client is associated on channel 9 / 2452 MHz, RSSI around -42 dBm.
+- At least several neighboring BSSs are strong (about -47 to -57 dBm) on 2427, 2432, and 2452 MHz, with further networks on 2422, 2437, and 2447 MHz.
+- This is a crowded, overlapping 2.4 GHz RF environment and makes airtime contention / adjacent-channel interference a leading hypothesis. It is not yet a proven root cause: scan results do not reveal actual airtime use, retry rate, or whether the AP uses 20/40 MHz at the moment.
+- The grep-filtered scan output showed the `HT operation:` header but omitted its following detail lines, so negotiated channel width/secondary offset for each BSS are still unknown.
+
+### Next diagnostic checkpoint
+
+- Association-only diagnostics patch `0002-brcmfmac-assoc-ht-ies-diagnostics.patch` was pulled and `git apply --check` plus `git apply` completed without error against the existing source tree. No build/install was performed by this command sequence.
+- Before any custom module is loaded, obtain full (not grep-truncated) HT Capabilities/HT Operation details for the associated AP, compile the patched source, and review loaded-module risk. Keep the existing stock module active until a deliberate, reversible test is planned.
