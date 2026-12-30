@@ -28,7 +28,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/n
 +			   "TCM=%#x+%#x NVRAM=%u CLM=%zu TXCAP=%zu "
 +			   "board=%s antenna=%s OTP=%u\n",
 +			   devinfo->fw_name, fw->size,
-+			   get_unaligned_le32(fw->data),
++			   fw->size >= sizeof(__le32) ? get_unaligned_le32(fw->data) : 0,
 +			   devinfo->ci->rambase, devinfo->ci->ramsize,
 +			   nvram_len,
 +			   devinfo->clm_fw ? devinfo->clm_fw->size : 0,
