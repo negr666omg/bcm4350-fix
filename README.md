@@ -70,7 +70,6 @@ The old local build helper remains only for exceptional, explicitly approved use
 ## AI-agent instructions
 
 - `AGENTS.md` is the canonical project context and mandatory safety/documentation policy for coding agents (not every AI tool auto-loads it).
-- `CLAUDE.md` and `.github/copilot-instructions.md` point supported agents to the canonical instructions.
 - Agents must append findings and test results to `INVESTIGATION.md` for every meaningful change.
 
 ## Investigation notes
