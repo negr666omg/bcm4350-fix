@@ -323,8 +323,8 @@ sed -E \
     -e 's/([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}/<MAC-REDACTED>/g' \
     -e 's/(SSID:[[:space:]]*).*/\1<REDACTED>/I' \
     -e 's/(BSSID[[:space:]]*[:=][[:space:]]*).*/\1<REDACTED>/I' \
-    -e 's/^(Name:[[:space:]]*).*/\\1<REDACTED>/I' \
-    -e 's/(hostname[[:space:]]*[:=][[:space:]]*).*/\\1<REDACTED>/I' \
+    -e 's/^(Name:[[:space:]]*).*/\1<REDACTED>/I' \
+    -e 's/(hostname[[:space:]]*[:=][[:space:]]*).*/\1<REDACTED>/I' \
     -e 's#/home/[^/[:space:]]+#/home/<USER>#g' \
     -e 's/(Serial Number:[[:space:]]*).*/\1<REDACTED>/I' \
     -e 's/(UUID:[[:space:]]*).*/\1<REDACTED>/I' \
