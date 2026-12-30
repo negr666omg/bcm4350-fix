@@ -348,3 +348,34 @@ Branch: dev/bcm4350-investigation
 - patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch — one-time BCM4350 PCIe firmware/NVRAM/CLM/TXCAP/board/OTP asset log during setup.
 
 The unified-diff hunk line counts were checked mechanically. This is not equivalent to git apply --check against the user's full CachyOS source tree, and no kernel build has been performed. Next gate: user-side git apply --check, then compile against the installed 7.4.0-6-cachyos headers. Do not install or live-load the module until compilation and patch review succeed.
+
+
+## 2026-12-29 — ratespec backport cross-check and patch validation
+
+### Cross-check against existing Apple/Linux driver code
+- Searched public Linux Apple / Fedora Asahi driver forks and found an existing helper named brcmf_convert_ratespec_to_rateinfo() in:
+  - https://github.com/rougeos/linux-apple/blob/900f007a9e1bf3d7d9ccecf958e67ed7e3f74f80/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+  - https://github.com/yanghuaxuan/fedora-asahi-kernel/blob/7e868215efa22621d1cbe3bd3fa6673e8f4850e9/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+- Those forks read sta_info_le.v7.tx_rspec / rx_rspec and map Broadcom ratespec fields to Linux struct rate_info. This independently confirms the driver reporting gap and the direction of the backport.
+- The newer implementation has a separate ratespec.h; it defines the full encoding mask as 0x07000000, not 0x03000000. The experimental patch was corrected to use the full mask so unknown encodings cannot alias HT/VHT.
+- The current patch intentionally supports only HT and VHT because BCM4350 is an 802.11ac-generation device; HE/EHT decoding from newer forks is not copied into this 7.4 source backport.
+- It additionally checks sta_info.ver >= 7 and verifies sta_info.len reaches each individual ratespec field before reading it. Unsupported encodings or short/older structures preserve the existing legacy fallback.
+
+### Exact source-context validation
+- Re-fetched exact CachyOS source tag cachyos-7.4.0-5 from CachyOS/linux.
+- Checked each unified-diff hunk in patch 0001 against the actual source lines and verified the declared old/new hunk counts. All four hunks matched exact source context.
+- Checked patch 0002 the same way. Its single hunk matched exact source context and declared counts.
+- This is a source-context validation performed through GitHub content, not a local git apply --check, compiler run, module link, or runtime test.
+- No compiled .ko has been produced and neither patch has been loaded.
+
+### Patch refinements
+- patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch now uses the full Broadcom ratespec encoding mask 0x07000000.
+- patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch now guards the first-DWORD reset-vector log against a firmware blob shorter than 4 bytes. It remains logging-only.
+- PATCH-TESTING.md contains the user-side apply/build procedure. Keep the candidate patches experimental until actual apply and build succeed.
+
+### Current technical status
+- The strongest confirmed Linux-side issue is not yet a radio/firmware malfunction: the 7.4 Cachy driver exports station TX/RX rates as legacy even though the firmware's version-7 structure exposes tx_rspec / rx_rspec.
+- The first test therefore corrects the kernel's rate reporting and captures the associated HT negotiation IEs. If iw begins showing HT MCS/width/SGI, that will prove a reporting bug existed; it will not by itself prove a throughput improvement.
+- The second test reports which assets and board identifiers Linux actually selected. It does not change firmware selection.
+- The Apple macOS 7.77 payload analyzed so far is an offload-core image and cannot be substituted for the main Linux firmware. No valid newer Linux-format BCM4350 main firmware has been found yet.
+- Next gate: user runs git apply --check and module build exactly as documented. Only after both pass should a separate, reversible runtime test be planned. Do not unload/reload the live Wi-Fi driver.
