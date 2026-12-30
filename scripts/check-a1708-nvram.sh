@@ -3,9 +3,9 @@
 set -Eeuo pipefail
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-SYSFS_ROOT="\${SYSFS_ROOT:-/sys}"
-BRCM_FW_DIR="\${BRCM_FW_DIR:-}"
-FW_PREFIX="\${BRCM_FW_PREFIX:-brcmfmac4350c2-pcie}"
+SYSFS_ROOT="${SYSFS_ROOT:-/sys}"
+BRCM_FW_DIR="${BRCM_FW_DIR:-}"
+FW_PREFIX="${BRCM_FW_PREFIX:-brcmfmac4350c2-pcie}"
 
 if [[ -z "$BRCM_FW_DIR" ]]; then
     if [[ -d /usr/lib/firmware/brcm ]]; then
@@ -29,17 +29,17 @@ for devpath in "$SYSFS_ROOT"/bus/pci/devices/*; do
     [[ -r "$devpath/vendor" && -r "$devpath/device" ]] || continue
     vendor="$(tr '[:upper:]' '[:lower:]' < "$devpath/vendor")"
     device="$(tr '[:upper:]' '[:lower:]' < "$devpath/device")"
-    vendor="\${vendor#0x}"
-    device="\${device#0x}"
+    vendor="${vendor#0x}"
+    device="${device#0x}"
     [[ "$vendor" == "14e4" && "$device" == "43a3" ]] && pci_matches+=("$(basename "$devpath")")
 done
-if (( \${#pci_matches[@]} != 1 )); then
-    die "Expected exactly one PCI 14e4:43a3 device; found \${#pci_matches[@]}"
+if (( ${#pci_matches[@]} != 1 )); then
+    die "Expected exactly one PCI 14e4:43a3 device; found ${#pci_matches[@]}"
 fi
 
 printf '=== DEVICE ===\n'
 printf 'Model: %s %s\n' "$SYS_VENDOR" "$PRODUCT"
-printf 'PCI: 14e4:43a3 at %s\n' "\${pci_matches[0]}"
+printf 'PCI: 14e4:43a3 at %s\n' "${pci_matches[0]}"
 printf 'Firmware directory: %s\n' "$BRCM_FW_DIR"
 
 model_file="$BRCM_FW_DIR/$FW_PREFIX.$SYS_VENDOR-$PRODUCT.txt"
@@ -93,11 +93,11 @@ read_nvram_key() {
 printf '\n=== NVRAM IDENTITY / RATE-POWER FIELDS ===\n'
 for key in vendid devid boardtype boardrev sromrev boardid ccode regrev mcsbw202gpo mcsbw402gpo; do
     value="$(read_nvram_key "$key")"
-    printf '%-14s %s\n' "$key" "\${value:-<absent>}"
+    printf '%-14s %s\n' "$key" "${value:-<absent>}"
 done
 
 devid="$(read_nvram_key devid | tr '[:upper:]' '[:lower:]')"
-devid="\${devid#0x}"
+devid="${devid#0x}"
 if [[ -z "$devid" ]]; then
     printf '\nWARNING: NVRAM has no devid field; identity cannot be checked from this key.\n'
 elif [[ "$devid" != "43a3" ]]; then
