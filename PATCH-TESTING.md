@@ -40,13 +40,17 @@ These patches improve observability. They do not force HT40/MCS, change firmware
 
 ## GitHub Actions and module safety
 
-- `.github/workflows/patch-compat.yml` checks whether the maintained patches apply to the selected CachyOS, mainline, stable and LTS source refs.
-- `.github/workflows/brcmfmac-build.yml` performs a Clang compile/link smoke test.
-- CI uses `modules_prepare` and does not have the full matching `Module.symvers` from the user's installed kernel. Unresolved-symbol warnings may therefore be expected, and the CI `vermagic` does not match the user's running kernel.
+- .github/workflows/patch-compat.yml checks the maintained patches against selected CachyOS, mainline, stable and LTS source refs.
+- .github/workflows/brcmfmac-build.yml creates an A1708 test module only when the latest mega-dump contains the exact kernel .config, Module.symvers and generated-header bundle.
+- The job runs MODPOST strictly (no KBUILD_MODPOST_WARN=1) and creates an installable candidate only after it verifies zero unresolved-symbol warnings, exact vermagic, and a built WCC srcversion equal to the installed WCC baseline.
+- If the required ABI evidence is missing, the workflow skips packaging. It must never fall back to the old compile-only build.
 
-**Never install a GitHub Actions module artifact on the MacBook.** A compile smoke test proves that the edited C files compile in that CI source context; it does not prove that the module matches the laptop's exact kernel ABI or works on its PCIe/firmware combination.
+Older artifacts named brcmfmac-cachyos-7.4-build are not installable: the recorded CI run had no Module.symvers, used KBUILD_MODPOST_WARN=1, suppressed more than 225 unresolved-symbol warnings, and produced vermagic 7.4.0-ga91cac057a7b-dirty, not the laptop's 7.4.0-6-cachyos.
 
-The optional `scripts/build-local-brcmfmac.sh` helper is disabled unless `ALLOW_LOCAL_BRCMFMAC_BUILD=1` is explicitly supplied. Routine diagnosis does not use it. If exact-kernel compilation ever becomes necessary, that must be a deliberate separate decision, not an automatic side effect of collecting diagnostics.
+The only supported test-install path is scripts/install-brcmfmac-test.sh. It checks the artifact checksum and exact local kernel build fingerprints before placing the module in updates/; it never replaces the package-owned stock file. Use scripts/rollback-stock-brcmfmac.sh to remove only the project-managed override and return module selection to the package driver. Reboot is required to activate either selection.
+
+The current driver changes are diagnostic: STA_INFO v7 ratespec decoding, association HT IE logging, firmware-asset logging and retry reporting. They do not force HT40/MCS or promise increased throughput. A successful CI build is not a runtime test.
+
 
 ## What remains unproven
 

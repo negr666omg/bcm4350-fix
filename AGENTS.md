@@ -36,7 +36,9 @@ For Apple firmware/kext work, also read `APPLE-FIRMWARE-ANALYSIS.md` and `APPLE-
 - Do not use `sudo ./megadump.sh`. Run it as the normal user. Root-owned report files break the workflow.
 - `./megadump.sh` collects a read-only snapshot, creates a sanitized archive, commits it and pushes it to the public repository. Inspect the archive before publication when its content changes.
 - Do not compile, install, replace, load, unload or blacklist kernel modules; do not alter firmware/NVRAM/regulatory settings; and do not reboot for a driver test without explicit user approval and a documented, practical rollback plan.
-- Never install GitHub Actions module artifacts. CI builds are compatibility/smoke tests and are not installable modules for this laptop.
+- Never install generic CI compile-smoke artifacts. The older brcmfmac-cachyos-7.4-build artifacts are explicitly non-installable.
+- The only candidate test artifact is brcmfmac-a1708-<kernel>-exact-abi-test. It may be installed only through scripts/install-brcmfmac-test.sh, which verifies exact local .config, Module.symvers, generated-header hashes, vermagic, and stock WCC srcversion. Any mismatch must cause refusal.
+- The current patch set is diagnostic and is not a proven throughput fix. The user must initiate the guarded installation and reboot; do not perform these actions on the user's behalf.
 - Do not replace `brcmfmac4350c2-pcie` with the Apple kext's `4350pci-bmac` offload image. That is not Linux main firmware; a previous substitution crashed the driver.
 - Do not copy CLM, TXCAP, NVRAM or firmware files from other BCM4350 board variants unless exact board provenance and compatibility are demonstrated.
 - Do not add speculative NVRAM options such as `mimo_bw_cap` or `nmode` without source-level evidence.
@@ -98,3 +100,12 @@ Useful CI status for archive commit `730093fe099b5a9f92b1cef2684c494631de0101`:
 - Patch compatibility: run `52739821186`, success.
 - CachyOS 7.4 compile smoke test: run `52739821057`, success.
 These results validate the CI workflows, **not** a runtime fix or an installable laptop module.
+
+
+## Exact-kernel module installation and rollback
+
+- scripts/install-brcmfmac-test.sh is the only supported installation path. It extracts only allowlisted files from a GitHub Actions ZIP, verifies checksums and local kernel build fingerprints, and writes only updates/brcmfmac.ko.
+- The package-owned kernel/.../brcmfmac.ko.zst must never be overwritten or deleted. Keep the existing brcmfmac_wcc unchanged; installation requires its srcversion to match the build baseline.
+- scripts/rollback-stock-brcmfmac.sh removes only an override carrying the exact managed_by=bcm4350-fix ownership marker, runs depmod, verifies the package module under kernel/ is selected, and asks the user to reboot. Never unload a live driver automatically.
+- The mega-dump must contain a normalized archive of the current generated Kbuild headers, excluding compile.h and .cmd files, before CI can package an installable candidate.
+- A successful CI build is not a runtime test. Follow DRIVER-TESTING.md, then collect runtime checks and a controlled throughput comparison. Never promise that reporting patches alone improve throughput.

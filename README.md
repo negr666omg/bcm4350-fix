@@ -61,11 +61,24 @@ The mega-dump checks this tree without downloading or modifying it. Git ignores 
 
 These are diagnostic/reporting changes. They do **not** force HT40/MCS, change firmware rate control, increase transmit power, replace firmware, or guarantee more throughput.
 
-## Build policy
+## Build and test policy
 
-Use GitHub Actions for source compatibility checks and compile smoke tests. CI artifacts built with `modules_prepare` and without the matching full `Module.symvers` are **not loadable modules for this laptop** and must never be installed.
+The previous GitHub Actions artifacts named brcmfmac-cachyos-7.4-build are compile-only smoke tests. Their recorded logs show missing Module.symvers, more than 225 unresolved-symbol warnings and a vermagic that does not match the laptop. Do not install them.
 
-The old local build helper remains only for exceptional, explicitly approved use. It refuses to run unless `ALLOW_LOCAL_BRCMFMAC_BUILD=1` is set, and stores all outputs under this repository. Ordinary investigation must not invoke it.
+The updated mega-dump captures the current kernel's .config, Module.symvers and normalized generated Kbuild headers. GitHub Actions uses this exact ABI snapshot to prepare a strict external-module build. The job fails closed if the bundle is missing, MODPOST reports unresolved symbols, the built vermagic differs, or the built WCC srcversion differs from the installed WCC baseline.
+
+After the new mega-dump is pushed and the exact-ABI job succeeds, download its artifact ZIP and follow DRIVER-TESTING.md. The only supported install/rollback paths are:
+
+- scripts/install-brcmfmac-test.sh — verifies the artifact against the local kernel build tree and installs only updates/brcmfmac.ko.
+- scripts/check-brcmfmac-runtime.sh — read-only post-reboot module, station and kernel-log check.
+- scripts/rollback-stock-brcmfmac.sh — removes only this project's marked override; the stock package module remains untouched.
+
+No CI artifact proves runtime stability or guarantees higher throughput. The maintained driver patches currently improve observability rather than force a faster PHY mode.
+
+
+## Test-driver procedure
+
+See DRIVER-TESTING.md for the one-command mega-dump refresh, exact-ABI GitHub build, guarded installation, post-reboot verification and stock-driver rollback.
 
 ## AI-agent instructions
 

@@ -696,3 +696,31 @@ Interpretation:
 - No throughput test or controlled before/after comparison was included in this snapshot.
 
 No driver, firmware, regulatory or router settings were changed.
+
+
+## 18. Audit of the previous CI artifact and exact-ABI test path — 2026-12-30
+
+### Previous artifact is not installable
+
+The inspected GitHub Actions run 52743311795 completed as a compile smoke test, but its log proves the uploaded artifact is not suitable for this laptop:
+- linux/Module.symvers was missing.
+- CI explicitly set KBUILD_MODPOST_WARN=1.
+- MODPOST emitted unresolved imports and suppressed more than 225 additional warnings.
+- Built module vermagic was 7.4.0-ga91cac057a7b-dirty, not the installed kernel's 7.4.0-6-cachyos.
+- The workflow itself labelled the artifact "not for installation".
+
+Do not install any old artifact named brcmfmac-cachyos-7.4-build.
+
+### Changes in this revision
+
+- Extended scripts/collect-a1708-megadump.sh to capture include/config/kernel.release, the selected brcmfmac/WCC srcversions and vermagic, plus a normalized archive of generated Kbuild headers (include/config, include/generated, arch/x86/include/generated). compile.h and .cmd files are excluded. Tar metadata and gzip timestamp are normalized so the local kernel build tree can be fingerprinted again by the installer.
+- Reworked .github/workflows/brcmfmac-build.yml to use the newest committed A1708 mega-dump as its ABI input. It will not package anything unless .config, Module.symvers, generated headers, release, vermagic and WCC srcversion are present and validated.
+- The external-module build runs MODPOST strictly; KBUILD_MODPOST_WARN=1 is removed. CI rejects unresolved-symbol warnings, a vermagic mismatch, or a WCC srcversion mismatch.
+- Added scripts/install-brcmfmac-test.sh, scripts/check-brcmfmac-runtime.sh, scripts/rollback-stock-brcmfmac.sh, and DRIVER-TESTING.md.
+- The guarded installer verifies the artifact checksum and local kernel config/symbol table/generated-header fingerprints before writing only updates/brcmfmac.ko. The distro-owned stock kernel/.../brcmfmac.ko.zst is untouched. Rollback removes only the marked project override and verifies that the package module is selected.
+
+### Current state / next action
+
+Existing mega-dumps predate the generated-header bundle, so the revised workflow must skip packaging until a new snapshot is uploaded. After updating the local folder, run ./megadump.sh once without sudo. The push starts the exact-ABI Actions build. Only an artifact from a successful run named brcmfmac-a1708-<kernel>-exact-abi-test is eligible for the guarded installer.
+
+These changes are build/install tooling and diagnostics only. They do not implement a demonstrated Wi-Fi throughput improvement. The actual negotiated MCS/NSS/bandwidth, retry statistics and runtime driver behaviour still need testing.

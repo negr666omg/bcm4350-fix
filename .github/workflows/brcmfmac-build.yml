@@ -1,12 +1,10 @@
-name: brcmfmac compile (CachyOS 7.4)
+name: brcmfmac exact-ABI test build (A1708)
 
 on:
   push:
-    branches:
-      - dev/bcm4350-investigation
+    branches: [dev/bcm4350-investigation]
   pull_request:
-    branches:
-      - dev/bcm4350-investigation
+    branches: [dev/bcm4350-investigation]
   workflow_dispatch:
 
 permissions:
@@ -14,98 +12,200 @@ permissions:
 
 jobs:
   build:
-    name: Build patched brcmfmac against CachyOS 7.4
+    name: Build exact-kernel brcmfmac test module
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
-    timeout-minutes: 45
-
+    timeout-minutes: 50
     steps:
-      - name: Check out BCM4350 investigation
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Validate diagnostic scripts and ratespec constants
+      - name: Validate scripts and ratespec constants
         run: |
           set -euo pipefail
-          bash -n scripts/collect-brcmfmac-diagnostics.sh
-          bash -n scripts/build-local-brcmfmac.sh
-          bash -n scripts/run-investigation.sh
-          grep -q 'BRCMF_RSPEC_ENCODING_MASK.*0x03000000' \
-            patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch
-          grep -q 'BRCMF_RSPEC_ENCODING_MASK.*0x03000000' \
-            patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch
-          ! grep -R -F '+#define BRCMF_RSPEC_ENCODING_MASK' patches | grep -q '0x07000000'
+          bash -n megadump.sh
+          bash -n scripts/collect-a1708-megadump.sh
+          bash -n scripts/install-brcmfmac-test.sh
+          bash -n scripts/rollback-stock-brcmfmac.sh
+          bash -n scripts/check-brcmfmac-runtime.sh
+          grep -q 'BRCMF_RSPEC_ENCODING_MASK.*0x03000000' patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch
+          grep -q 'BRCMF_RSPEC_ENCODING_MASK.*0x03000000' patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch
 
-      - name: Install LLVM and kernel build dependencies
+      - name: Install build dependencies
         run: |
-          pacman -Syu --noconfirm --needed \
-            base-devel bc bison cpio flex git kmod libelf openssl pahole \
-            perl python rsync zstd clang llvm lld
+          pacman -Syu --noconfirm --needed base-devel bc bison cpio flex git kmod libelf openssl pahole perl python rsync tar zstd clang llvm lld
 
-      - name: Fetch CachyOS 7.4.0-5 source
+      - name: Find latest mega-dump and require exact ABI inputs
+        id: abi
         run: |
-          git clone --depth=1 --single-branch \
-            --branch cachyos-7.4.0-5 \
-            https://github.com/CachyOS/linux.git linux
+          set -euo pipefail
+          ARCHIVE="$(find reports -maxdepth 1 -type f -name 'a1708-megadump-*.tar.gz' -printf '%f\n' | sort | tail -n 1)"
+          if [[ -z "$ARCHIVE" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "No mega-dump found; refusing to build an installable artifact."
+            exit 0
+          fi
+          ROOT="$RUNNER_TEMP/a1708-abi"
+          mkdir -p "$ROOT"
+          tar -tzf "reports/$ARCHIVE" >/dev/null
+          tar -xzf "reports/$ARCHIVE" -C "$ROOT"
+          DUMP_DIR="$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d -name 'a1708-megadump-*' | head -n 1)"
+          test -n "$DUMP_DIR"
+          (cd "$DUMP_DIR" && sha256sum -c SHA256SUMS)
+          ABI_DIR="$DUMP_DIR/kernel-build-evidence"
+          META="$ABI_DIR/metadata.txt"
+          test -s "$META"
+          meta() { awk -F= -v key="$1" '$1 == key {sub(/^[^=]*=/, ""); print; exit}' "$META"; }
+          KVER="$(meta KVER)"
+          VERMAGIC="$(meta BRCMFMAC_VERMAGIC)"
+          WCC_SRCVERSION="$(meta WCC_SRCVERSION)"
+          [[ "$KVER" =~ ^[A-Za-z0-9._+-]+$ ]]
+          [[ "$VERMAGIC" == "$KVER "* ]]
+          [[ "$WCC_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]]
+          REQUIRED="$ABI_DIR/kernel.config $ABI_DIR/Module.symvers $ABI_DIR/include-config-auto.conf $ABI_DIR/include-config-kernel.release $ABI_DIR/include-generated-autoconf.h $ABI_DIR/include-generated-utsrelease.h $ABI_DIR/include-generated-bounds.h $ABI_DIR/include-generated-asm-offsets.h $ABI_DIR/generated-build-headers.tar.gz"
+          for file in $REQUIRED; do
+            if [[ ! -s "$file" ]]; then
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              echo "Missing ABI input: $file"
+              exit 0
+            fi
+          done
+          test "$(meta GENERATED_HEADERS_SHA256)" = "$(sha256sum "$ABI_DIR/generated-build-headers.tar.gz" | awk '{print $1}')"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "abi_dir=$ABI_DIR" >> "$GITHUB_OUTPUT"
+          echo "kver=$KVER" >> "$GITHUB_OUTPUT"
+          echo "vermagic=$VERMAGIC" >> "$GITHUB_OUTPUT"
+          echo "wcc_srcversion=$WCC_SRCVERSION" >> "$GITHUB_OUTPUT"
+          echo "Using exact target kernel: $KVER"
 
-      - name: Apply the investigation patches
+      - name: Skip artifact when no exact ABI snapshot exists
+        if: steps.abi.outputs.ready != 'true'
+        run: echo "No installable artifact produced. Publish a fresh mega-dump with the updated collector."
+
+      - name: Fetch CachyOS source
+        if: steps.abi.outputs.ready == 'true'
         run: |
           set -euxo pipefail
-          git -C linux apply --check \
-            "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
-          git -C linux apply \
-            "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
-          git -C linux apply --check \
-            "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
-          git -C linux apply \
-            "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
-          MODDIR="$GITHUB_WORKSPACE/linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
-          patch --dry-run -p7 -d "$MODDIR" \
-            < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
-          patch -p7 -d "$MODDIR" \
-            < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
+          git clone --filter=blob:none --single-branch --branch cachyos-7.4.0-5 https://github.com/CachyOS/linux.git linux
+          echo "CACHYOS_SOURCE_SHA=$(git -C linux rev-parse HEAD)" >> "$GITHUB_ENV"
 
-      - name: Configure kernel headers for brcmfmac
+      - name: Apply maintained driver patches
+        if: steps.abi.outputs.ready == 'true'
+        run: |
+          set -euxo pipefail
+          git -C linux apply --check "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
+          git -C linux apply "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
+          git -C linux apply --check "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
+          git -C linux apply "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
+          MODDIR="$GITHUB_WORKSPACE/linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
+          patch --dry-run -p7 -d "$MODDIR" < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
+          patch -p7 -d "$MODDIR" < "$GITHUB_WORKSPACE/patches/0003-brcmfmac-expose-sta-info-tx-retries.patch"
+
+      - name: Prepare Kbuild tools and overlay the laptop ABI snapshot
+        if: steps.abi.outputs.ready == 'true'
+        env:
+          ABI_DIR: ${ steps.abi.outputs.abi_dir }}
+          TARGET_KVER: ${ steps.abi.outputs.kver }}
         run: |
           set -euxo pipefail
           cd linux
           make LLVM=1 defconfig
-          scripts/config --enable MODULES
-          scripts/config --enable WLAN
-          scripts/config --module CFG80211
-          scripts/config --module BRCMUTIL
-          scripts/config --module BRCMFMAC
-          scripts/config --enable BRCMDBG
-          scripts/config --enable DEBUG_FS
-          scripts/config --enable BRCMFMAC_PCIE
-          scripts/config --enable BRCMFMAC_PROTO_BCDC
-          scripts/config --enable BRCMFMAC_PROTO_MSGBUF
-          make LLVM=1 olddefconfig
-          grep -E '^CONFIG_(MODULES|WLAN|CFG80211|BRCMUTIL|BRCMFMAC|BRCMDBG|DEBUG_FS|BRCMFMAC_PCIE|BRCMFMAC_PROTO_BCDC|BRCMFMAC_PROTO_MSGBUF)=' .config
+          make LLVM=1 -j"$(nproc)" modules_prepare
+          cp "$ABI_DIR/kernel.config" .config
+          cp "$ABI_DIR/Module.symvers" Module.symvers
+          tar -xzf "$ABI_DIR/generated-build-headers.tar.gz" -C .
+          cp "$ABI_DIR/include-config-auto.conf" include/config/auto.conf
+          cp "$ABI_DIR/include-config-kernel.release" include/config/kernel.release
+          cp "$ABI_DIR/include-generated-autoconf.h" include/generated/autoconf.h
+          cp "$ABI_DIR/include-generated-utsrelease.h" include/generated/utsrelease.h
+          cp "$ABI_DIR/include-generated-bounds.h" include/generated/bounds.h
+          cp "$ABI_DIR/include-generated-asm-offsets.h" include/generated/asm-offsets.h
           grep -q '^CONFIG_BRCMFMAC=m$' .config
           grep -q '^CONFIG_BRCMDBG=y$' .config
-          make LLVM=1 -j"$(nproc)" modules_prepare
+          grep -q '^CONFIG_DEBUG_FS=y$' .config
+          grep -Fq "#define UTS_RELEASE \"$TARGET_KVER\"" include/generated/utsrelease.h
+          [[ "$(cat include/config/kernel.release)" == "$TARGET_KVER" ]]
+          touch include/config/auto.conf include/generated/autoconf.h
 
-      - name: Compile brcmfmac and WCC modules
+      - name: Compile with strict MODPOST and verify ABI
+        if: steps.abi.outputs.ready == 'true'
+        env:
+          ABI_DIR: ${ steps.abi.outputs.abi_dir }}
+          EXPECTED_VERMAGIC: ${ steps.abi.outputs.vermagic }}
+          EXPECTED_WCC_SRCVERSION: ${ steps.abi.outputs.wcc_srcversion }}
         run: |
-          set -euxo pipefail
+          set -euo pipefail
           MODDIR="$GITHUB_WORKSPACE/linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac"
-          make -C "$GITHUB_WORKSPACE/linux" M="$MODDIR" \
-            LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG KBUILD_MODPOST_WARN=1 \
-            -j"$(nproc)" modules
-          test -s "$MODDIR/brcmfmac.ko"
-          test -s "$MODDIR/wcc/brcmfmac-wcc.ko"
-          modinfo "$MODDIR/brcmfmac.ko" | \
-            grep -E '^(filename|version|srcversion|vermagic|depends):'
-          modinfo "$MODDIR/wcc/brcmfmac-wcc.ko" | \
-            grep -E '^(filename|version|srcversion|vermagic|depends):'
+          make -C "$GITHUB_WORKSPACE/linux" M="$MODDIR" LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG -j"$(nproc)" modules 2>&1 | tee "$RUNNER_TEMP/brcmfmac-build.log"
+          if grep -E 'WARNING: modpost:|ERROR: modpost:|undefined!' "$RUNNER_TEMP/brcmfmac-build.log"; then
+            echo "::error::MODPOST warnings or unresolved symbols found."
+            exit 1
+          fi
+          CORE="$MODDIR/brcmfmac.ko"
+          WCC="$MODDIR/wcc/brcmfmac-wcc.ko"
+          test -s "$CORE" && test -s "$WCC"
+          CORE_VERMAGIC="$(modinfo -F vermagic "$CORE")"
+          CORE_SRCVERSION="$(modinfo -F srcversion "$CORE")"
+          WCC_SRCVERSION_BUILT="$(modinfo -F srcversion "$WCC")"
+          [[ "$CORE_VERMAGIC" == "$EXPECTED_VERMAGIC" ]]
+          [[ -n "$CORE_SRCVERSION" ]]
+          [[ "$WCC_SRCVERSION_BUILT" == "$EXPECTED_WCC_SRCVERSION" ]]
+          echo "CORE_MODULE=$CORE" >> "$GITHUB_ENV"
+          echo "CORE_VERMAGIC=$CORE_VERMAGIC" >> "$GITHUB_ENV"
+          echo "CORE_SRCVERSION=$CORE_SRCVERSION" >> "$GITHUB_ENV"
+          echo "BUILT_WCC_SRCVERSION=$WCC_SRCVERSION_BUILT" >> "$GITHUB_ENV"
 
-      - name: Upload compiled modules for inspection (not for installation)
+      - name: Create strict exact-ABI package
+        if: steps.abi.outputs.ready == 'true'
+        env:
+          ABI_DIR: ${ steps.abi.outputs.abi_dir }}
+          TARGET_KVER: ${ steps.abi.outputs.kver }}
+          TARGET_VERMAGIC: ${ steps.abi.outputs.vermagic }}
+          TARGET_WCC_SRCVERSION: ${ steps.abi.outputs.wcc_srcversion }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp "$CORE_MODULE" dist/brcmfmac.ko
+          hash() { sha256sum "$1" | awk '{print $1}'; }
+          PATCHSET_HASH="$(cat patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch patches/0003-brcmfmac-expose-sta-info-tx-retries.patch | sha256sum | awk '{print $1}')"
+          cat > dist/MANIFEST.txt <<EOF
+          artifact_format=1
+          installable=true
+          build_type=exact-kernel-abi
+          driver_module=brcmfmac
+          target_pci_id=14e4:43a3
+          target_board=Apple-MacBookPro14,1
+          kernel_release=$TARGET_KVER
+          kernel_vermagic=$TARGET_VERMAGIC
+          module_srcversion=$CORE_SRCVERSION
+          stock_wcc_srcversion=$TARGET_WCC_SRCVERSION
+          built_wcc_srcversion=$BUILT_WCC_SRCVERSION
+          module_sha256=$(hash dist/brcmfmac.ko)
+          kernel_config_sha256=$(hash "$ABI_DIR/kernel.config")
+          module_symvers_sha256=$(hash "$ABI_DIR/Module.symvers")
+          include_config_auto_sha256=$(hash "$ABI_DIR/include-config-auto.conf")
+          include_config_kernel_release_sha256=$(hash "$ABI_DIR/include-config-kernel.release")
+          include_generated_autoconf_sha256=$(hash "$ABI_DIR/include-generated-autoconf.h")
+          include_generated_utsrelease_sha256=$(hash "$ABI_DIR/include-generated-utsrelease.h")
+          include_generated_bounds_sha256=$(hash "$ABI_DIR/include-generated-bounds.h")
+          include_generated_asm_offsets_sha256=$(hash "$ABI_DIR/include-generated-asm-offsets.h")
+          generated_headers_sha256=$(hash "$ABI_DIR/generated-build-headers.tar.gz")
+          patchset_sha256=$PATCHSET_HASH
+          cachyos_source_ref=cachyos-7.4.0-5
+          cachyos_source_commit=$CACHYOS_SOURCE_SHA
+          investigation_commit=$GITHUB_SHA
+          modpost_unresolved_symbols=0
+          throughput_fix_claimed=false
+          EOF
+          (cd dist && sha256sum brcmfmac.ko MANIFEST.txt > SHA256SUMS)
+          cat dist/MANIFEST.txt
+
+      - name: Upload exact-ABI candidate
+        if: steps.abi.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: brcmfmac-cachyos-7.4-build
-          path: |
-            linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac/brcmfmac.ko
-            linux/drivers/net/wireless/broadcom/brcm80211/brcmfmac/wcc/brcmfmac-wcc.ko
+          name: brcmfmac-a1708-${ steps.abi.outputs.kver }}-exact-abi-test
+          path: dist/*
           if-no-files-found: error
           retention-days: 7
+          compression-level: 0
