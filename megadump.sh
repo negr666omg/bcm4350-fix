@@ -11,7 +11,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 command -v git >/dev/null 2>&1 || die "git is required"
 [ -f "$REPO/.git/config" ] || die "This directory is not a Git checkout"
-[ -x "$REPO/scripts/collect-a1708-megadump.sh" ] || die "Mega-dump collector missing"
+[ -f "$REPO/scripts/collect-a1708-megadump.sh" ] || die "Mega-dump collector missing"
 
 CURRENT_BRANCH="$(git branch --show-current)"
 [ "$CURRENT_BRANCH" = "$BRANCH" ] ||
