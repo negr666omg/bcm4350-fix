@@ -1,3 +1,5 @@
+> **Clean workspace:** the old local source/build paths below may no longer exist. For a fresh checkout and updated from-zero build procedure, use [CLEAN-START.md](CLEAN-START.md). Treat the commands below as historical context unless their paths are recreated.
+
 # Patch test procedure
 
 Current diagnostic patches are on dev/bcm4350-investigation. Both have been successfully applied and compiled into brcmfmac.ko against the installed 7.4.0-6-cachyos build tree. MODPOST and BTF completed and vermagic matches. Runtime testing has not been performed; do not install or load the module yet. The patches target the in-tree Linux brcmfmac driver and are intended to be distro-independent; they are not a universal prebuilt .ko.
