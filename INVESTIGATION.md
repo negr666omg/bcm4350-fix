@@ -491,3 +491,22 @@ Conclusion:
 - Upstream `brcmfmac/bus.h` includes `debug.h`; `debug.c` includes `core.h` before `bus.h`. The order makes a prior `DEBUG` undef plausible, but the exact include path and the actual failing compiler command still need confirmation.
 - The observed `.debug.o.cmd` may be stale because Kbuild updates saved command files only after successful compilation. Therefore its `-DDEBUG` alone does not establish that the failed compile actually had the flag.
 - Next diagnostic: rebuild serially with `V=1`, capture the actual compiler invocation for `debug.c`, and compare it with the saved command. No source modifications are justified yet.
+
+
+## Build diagnosis corrected — external subdirectory omitted parent DEBUG flag
+
+The previous investigation over-focused on the x86 `pci_x86.h` `#undef DEBUG`. That was not established as the cause and should not be treated as such.
+
+The actual build invocation used:
+`make -C "$KDIR" M="$SRC" LLVM=1 modules`
+where `M` points directly to `drivers/net/wireless/broadcom/brcm80211/brcmfmac`. This enters the driver subdirectory without its parent `brcm80211/Makefile`. The parent normally supplies `-DDEBUG` when `CONFIG_BRCMDBG=y`; because that parent flag is bypassed, `debug.c` was compiled while `debug.h` emitted its non-DEBUG inline stubs, causing the three redefinition errors.
+
+For this standalone external-subdirectory build, the documented workaround is:
+`KCFLAGS=-DDEBUG`
+alongside the LLVM toolchain. This is a build invocation fix, not a source patch. The x86 header search result was a false lead absent evidence it is included in this translation unit.
+
+A GitHub Actions compile workflow was added at `.github/workflows/brcmfmac-build.yml`. It clones CachyOS `cachyos-7.4.0-5`, applies the diagnostic ratespec patch and firmware-asset logging patch, configures brcmfmac as a module with BRCMDBG enabled, and builds using `LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG`. It marks missing Module.symvers symbols as warnings because this CI prepares kernel headers rather than building every kernel module. The produced modules are retained as a short-lived inspection artifact only; they are not validated for installation into the user's running `7.4.0-6-cachyos` kernel.
+
+Workflow run ID: `52707989285`.
+Commit: `0f416e9e1e16ec70437d92717bb4eb6e9b4ffc7f`.
+At the time of this note, the run had started and was still queued/in progress; no successful compile result had yet been observed.
