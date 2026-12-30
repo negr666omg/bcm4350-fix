@@ -1,0 +1,220 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bcm4350-fix research <noreply@example.invalid>
+Date: Tue, 29 Dec 2026 14:00:00 +0100
+Subject: [PATCH 1/2] brcmfmac: report HT/VHT rates from STA_INFO v7 ratespec
+
+BCM4350 firmware can return a version 7 sta_info structure containing
+tx_rspec and rx_rspec. The current driver ignores those fields and
+unconditionally exports tx_rate/rx_rate as legacy rates.
+
+Decode the Broadcom ratespec fields for HT and VHT. Keep the existing
+legacy-rate path for older station-info versions and unsupported
+ratespec encodings. Validate the returned structure length before
+accessing the version 7 union.
+
+Also log the HT capability and operation IEs from the association
+request/response. This is diagnostic only and does not change association,
+rate control, or firmware state.
+
+The ratespec field definitions follow Broadcom's wlioctl_defs.h:
+WL_RSPEC_ENCODING_MASK, WL_RSPEC_BW_MASK, WL_RSPEC_SGI, and the
+HT/VHT MCS/NSS fields.
+
+---
+ drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c | 143 +++++++++++++
+ 1 file changed, 143 insertions(+)
+
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+@@ -6465,6 +6465,54 @@ static void brcmf_wifi_prioritize_acparams(
+ 		  priority[4], priority[5], priority[6], priority[7]);
+ }
+ 
++static void brcmf_log_assoc_ht_ies(struct brcmf_pub *drvr,
++				   const char *frame, const u8 *ies,
++				   u32 ies_len)
++{
++	const struct brcmf_tlv *ie;
++	const u8 *body;
++	u16 cap_info;
++	u16 op_mode;
++
++	if (!ies || !ies_len)
++		return;
++
++	ie = brcmf_parse_tlvs(ies, ies_len, WLAN_EID_HT_CAPABILITY);
++	if (!ie) {
++		brcmf_info("association %s: HT Capabilities IE absent\n",
++			   frame);
++	} else if (ie->len >= 13) {
++		body = (const u8 *)ie + TLV_HDR_LEN;
++		cap_info = body[0] | ((u16)body[1] << 8);
++		brcmf_info("association %s: HT Cap cap=0x%04x 40MHz=%u "
++			   "SGI20=%u SGI40=%u AMPDU=0x%02x RX-MCS=%*ph\n",
++			   frame, cap_info, !!(cap_info & BIT(1)),
++			   !!(cap_info & BIT(5)), !!(cap_info & BIT(6)),
++			   body[2], 10, body + 3);
++	} else {
++		brcmf_info("association %s: short HT Capabilities IE len=%u\n",
++			   frame, ie->len);
++	}
++
++	ie = brcmf_parse_tlvs(ies, ies_len, WLAN_EID_HT_OPERATION);
++	if (!ie) {
++		brcmf_info("association %s: HT Operation IE absent\n", frame);
++	} else if (ie->len >= 22) {
++		body = (const u8 *)ie + TLV_HDR_LEN;
++		op_mode = body[2] | ((u16)body[3] << 8);
++		brcmf_info("association %s: HT Operation primary=%u "
++			   "secondary-offset=%u width40=%u op-mode=0x%04x "
++			   "basic-MCS=%*ph\n",
++			   frame, body[0], body[1] & 0x3,
++			   !!(body[1] & BIT(2)), op_mode, 16, body + 6);
++	} else {
++		brcmf_info("association %s: short HT Operation IE len=%u\n",
++			   frame, ie->len);
++	}
++}
++
+ static s32 brcmf_get_assoc_ies(struct brcmf_cfg80211_info *cfg,
+ 			       struct brcmf_if *ifp)
+ {
+@@ -6540,6 +6588,10 @@ static s32 brcmf_get_assoc_ies(struct brcmf_cfg80211_info *cfg,
+ 		conn_info->resp_ie = NULL;
+ 	}
+ 	brcmf_dbg(CONN, "req len (%d) resp len (%d)\n",
+ 		  conn_info->req_ie_len, conn_info->resp_ie_len);
++	brcmf_log_assoc_ht_ies(drvr, "request", conn_info->req_ie,
++			       conn_info->req_ie_len);
++	brcmf_log_assoc_ht_ies(drvr, "response", conn_info->resp_ie,
++			       conn_info->resp_ie_len);
+ 
+ 	return err;
+ }
+@@ -3178,6 +3230,103 @@ brcmf_cfg80211_get_station_ibss(struct brcmf_if *ifp,
+ 	return 0;
+ }
+ 
++#define BRCMF_RSPEC_RATE_MASK		0x000000ff
++#define BRCMF_RSPEC_VHT_NSS_MASK	0x000000f0
++#define BRCMF_RSPEC_VHT_NSS_SHIFT	4
++#define BRCMF_RSPEC_BW_MASK		0x00070000
++#define BRCMF_RSPEC_BW_20MHZ		0x00010000
++#define BRCMF_RSPEC_BW_40MHZ		0x00020000
++#define BRCMF_RSPEC_BW_80MHZ		0x00030000
++#define BRCMF_RSPEC_BW_160MHZ		0x00040000
++#define BRCMF_RSPEC_SGI			0x00800000
++#define BRCMF_RSPEC_ENCODING_MASK	0x03000000
++#define BRCMF_RSPEC_ENCODE_HT		0x01000000
++#define BRCMF_RSPEC_ENCODE_VHT		0x02000000
++
++static bool brcmf_rspec_to_rate_info(u32 rspec, struct rate_info *rate)
++{
++	u32 bw = rspec & BRCMF_RSPEC_BW_MASK;
++	u32 encoding = rspec & BRCMF_RSPEC_ENCODING_MASK;
++	u32 value = rspec & BRCMF_RSPEC_RATE_MASK;
++
++	memset(rate, 0, sizeof(*rate));
++
++	switch (bw) {
++	case 0:
++	case BRCMF_RSPEC_BW_20MHZ:
++		rate->bw = RATE_INFO_BW_20;
++		break;
++	case BRCMF_RSPEC_BW_40MHZ:
++		rate->bw = RATE_INFO_BW_40;
++		break;
++	case BRCMF_RSPEC_BW_80MHZ:
++		rate->bw = RATE_INFO_BW_80;
++		break;
++	case BRCMF_RSPEC_BW_160MHZ:
++		rate->bw = RATE_INFO_BW_160;
++		break;
++	default:
++		return false;
++	}
++
++	switch (encoding) {
++	case BRCMF_RSPEC_ENCODE_HT:
++		if (value > 31)
++			return false;
++		rate->flags |= RATE_INFO_FLAGS_MCS;
++		rate->mcs = value;
++		break;
++	case BRCMF_RSPEC_ENCODE_VHT:
++		rate->mcs = value & BRCMF_RSPEC_VHT_NSS_MASK ?
++			    value & 0x0f : value & 0x0f;
++		rate->nss = (rspec & BRCMF_RSPEC_VHT_NSS_MASK) >>
++			    BRCMF_RSPEC_VHT_NSS_SHIFT;
++		if (rate->mcs > 9 || !rate->nss || rate->nss > 8)
++			return false;
++		rate->flags |= RATE_INFO_FLAGS_VHT_MCS;
++		break;
++	default:
++		/* Keep legacy and unknown encodings on the existing path. */
++		return false;
++	}
++
++	if (rspec & BRCMF_RSPEC_SGI)
++		rate->flags |= RATE_INFO_FLAGS_SHORT_GI;
++
++	return true;
++}
++
++static bool
++brcmf_sta_info_get_rate(const struct brcmf_sta_info_le *sta_info, bool tx,
++			struct rate_info *rate)
++{
++	size_t required_len;
++	u32 rspec;
++
++	if (le16_to_cpu(sta_info->ver) < 7)
++		return false;
++
++	if (tx) {
++		required_len = offsetof(struct brcmf_sta_info_le, v7.tx_rspec) +
++			       sizeof(sta_info->v7.tx_rspec);
++		if (le16_to_cpu(sta_info->len) < required_len)
++			return false;
++		rspec = le32_to_cpu(sta_info->v7.tx_rspec);
++	} else {
++		required_len = offsetof(struct brcmf_sta_info_le, v7.rx_rspec) +
++			       sizeof(sta_info->v7.rx_rspec);
++		if (le16_to_cpu(sta_info->len) < required_len)
++			return false;
++		rspec = le32_to_cpu(sta_info->v7.rx_rspec);
++	}
++
++	return brcmf_rspec_to_rate_info(rspec, rate);
++}
++
+ static s32
+ brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+ 			   const u8 *mac, struct station_info *sinfo)
+@@ -3244,12 +3393,18 @@ brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+ 		sinfo->rx_packets = le32_to_cpu(sta_info_le.rx_ucast_pkts);
+ 		sinfo->rx_packets += le32_to_cpu(sta_info_le.rx_mcast_pkts);
+ 		if (sinfo->tx_packets) {
+ 			sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_BITRATE);
+-			sinfo->txrate.legacy =
+-				le32_to_cpu(sta_info_le.tx_rate) / 100;
++			if (!brcmf_sta_info_get_rate(&sta_info_le, true,
++						     &sinfo->txrate))
++				sinfo->txrate.legacy =
++					le32_to_cpu(sta_info_le.tx_rate) / 100;
+ 		}
+ 		if (sinfo->rx_packets) {
+ 			sinfo->filled |= BIT_ULL(NL80211_STA_INFO_RX_BITRATE);
+-			sinfo->rxrate.legacy =
+-				le32_to_cpu(sta_info_le.rx_rate) / 100;
++			if (!brcmf_sta_info_get_rate(&sta_info_le, false,
++						     &sinfo->rxrate))
++				sinfo->rxrate.legacy =
++					le32_to_cpu(sta_info_le.rx_rate) / 100;
+ 		}
+ 		if (le16_to_cpu(sta_info_le.ver) >= 4) {
+ 			sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_BYTES);
+@@ -8702,3 +8857,4 @@ static int brcmf_cfg80211_notify_new_peer_candidate(struct wiphy *wiphy,
+--
+2.52.0
