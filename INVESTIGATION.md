@@ -454,3 +454,15 @@ Conclusion:
 - The required Clang 23.1.7 and LLVM utilities are installed under unversioned executable names.
 - Use Kbuild `LLVM=1` (not `LLVM=-23`, because version-suffixed binutils are not present).
 - No module build/install/load/reboot was performed in this check.
+
+
+## 2026-12-30 — LLVM build attempt: debug symbol redefinitions
+
+- Build command used the installed kernel build tree for `7.4.0-6-cachyos`, with `LLVM=1`.
+- Clang 23.1.7 successfully compiled the brcmfmac objects through `acpi.o`, then failed in `debug.c`.
+- Errors:
+  - `brcmf_debug_create_memdump`: redefinition; previous definition in `debug.h:136`.
+  - `brcmf_debugfs_get_devdir`: redefinition; previous inline definition in `debug.h:127`.
+  - `brcmf_debugfs_add_entry`: redefinition; previous definition in `debug.h:132`.
+- The build did not complete; the subsequent `modinfo` checks for the newly built modules were not reached. No module was installed or loaded.
+- Cause is not established yet. Next inspect `debug.c`, `debug.h`, the external-module Makefile/Kconfig and the running kernel build tree's `.config`, especially `CONFIG_BRCMDBG` and `CONFIG_DEBUG_FS`, to determine why inline stubs and implementations are both compiled.
