@@ -94,7 +94,7 @@ See DRIVER-TESTING.md for the one-time ABI-only capture, reusable GitHub build, 
 - `CLEAN-START.md` — clean-workspace setup.
 - `PATCH-TESTING.md` — patch application and build notes.
 - `.github/workflows/patch-compat.yml` — source compatibility checks.
-- `.github/workflows/brcmfmac-build.yml` — Clang compile smoke test.
+- `.github/workflows/brcmfmac-build.yml` — exact-kernel-ABI brcmfmac test build; it waits for the separate one-time ABI snapshot.
 
 ## Firmware safety
 

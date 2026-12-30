@@ -26,9 +26,9 @@ Collect and publish the hardware mega-dump once for the initial machine inventor
 ./scripts/publish-kernel-abi.sh
 ```
 
-The root script megadump.sh is only for the one-time hardware baseline. The ABI-only publisher verifies the correct branch and GitHub remote, refuses to run with unrelated uncommitted changes, calls `scripts/collect-a1708-megadump.sh`, then commits and pushes only the archive it just created. All temporary and generated content remains inside this repository. The ABI archive contains no DMI inventory, Wi-Fi scan, PCI device dump or hardware report; GitHub Actions reuses it until the installed kernel build ABI changes.
+The root script megadump.sh is only for the one-time hardware baseline. The ABI-only publisher verifies the correct branch and GitHub remote, refuses to run with unrelated uncommitted changes, copies only kernel build inputs into a compact archive, then commits and pushes only that archive. It does not call the hardware collector. All temporary and generated content remains inside this repository. The ABI archive contains no DMI inventory, Wi-Fi scan, PCI device dump or hardware report; GitHub Actions reuses it until the installed kernel build ABI changes.
 
-The collector is read-only. It does not build, install, load/unload modules, change networking, run a new Wi-Fi scan, or reboot. It captures the current state of the A1708, BCM4350, driver, firmware and local kernel build inputs, including `.config`, `Module.symvers` and generated headers where available.
+The hardware collector is read-only. It does not build, install, load/unload modules, change networking, run a new Wi-Fi scan, or reboot. It captures the A1708/BCM4350 hardware, driver and firmware baseline. The ABI-only publisher separately copies the current kernel build inputs and module metadata without collecting hardware or Wi-Fi state.
 
 ## Patches maintained
 

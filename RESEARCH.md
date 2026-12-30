@@ -577,3 +577,8 @@ The local working directories were deleted by the user. Therefore the next work 
 The canonical local project root is now `~/bcm4350-fix`. The user moved the existing CachyOS source directory to `~/bcm4350-fix/cachyos-7.4.0-5`. All future Wi-Fi-fix scripts, patches, logs, reports, scratch files and backups belong inside this project root. The kernel source directory, generated reports and temporary build outputs are Git-ignored; only reviewed source changes and the sanitized diagnostic archive are published.
 
 Use the root `./megadump.sh` as the routine collection/publish entry point. It does not compile locally. Local compilation is disabled by default.
+
+
+## 2026-12-30 — correction to workspace status
+
+A later note above said the local working directories had been deleted by the user. That was true only for an earlier point in the chat and is stale for the current workspace. The user subsequently moved the existing CachyOS source tree to ~/bcm4350-fix/cachyos-7.4.0-5. The canonical repository/workspace is ~/bcm4350-fix, and the source tree is present there as a Git-ignored directory. Do not reclone or redownload it; check the user's current filesystem state before assuming otherwise.
