@@ -7,6 +7,11 @@ umask 077
 OUT="${1:-$HOME/bcm4350-diagnostics-$(date +%Y%m%d-%H%M%S).txt}"
 mkdir -p "$(dirname "$OUT")" || exit 1
 
+# Use sudo only for read-only hardware, journal and debugfs queries.
+if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
+    exec sudo env HOME="$HOME" bash "$0" "$OUT"
+fi
+
 redact() {
     sed -E \
         -e 's/([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}/<MAC>/g' \
@@ -127,4 +132,8 @@ redact() {
     echo "Collected read-only diagnostics. No network or driver settings were changed."
 } 2>&1 | redact | tee "$OUT"
 
-printf '\nSaved: %s\n' "$OUT"
+if [ -n "${SUDO_USER:-}" ]; then
+    primary_group="$(id -gn "$SUDO_USER" 2>/dev/null || printf '%s' "$SUDO_USER")"
+    chown "$SUDO_USER:$primary_group" "$OUT" 2>/dev/null || true
+fi
+chmod 600 "$OUT" 2>/dev/null || true
