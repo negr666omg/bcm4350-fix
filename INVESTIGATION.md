@@ -632,3 +632,21 @@ The collector ran `git -C "$SOURCE_ROOT" status/log` even though `cachyos-7.4.0-
 Observed facts: strong signal, 20-MHz association, HT capability advertised by both sides, legacy-looking rate display from stock brcmfmac, very limited counters, missing optional CLM/TXCAP, and no current-boot PCIe/DMA failure. Plausible leads include channel width/association negotiation, RF airtime/interference and firmware/regulatory behaviour. None is proven as the throughput root cause.
 
 Next: validate the local module/patch provenance, then design a controlled way to obtain actual HT rates and association IEs plus useful retry/airtime counters. Keep the stock module active until a user-approved, reversible test is fully prepared. Do not change firmware, NVRAM, regulatory country or router configuration based only on this dump.
+
+
+## 15. Review of newly submitted upstream HT40 patch — 2026-12-30
+
+A Linux wireless patch was posted on 2026-12-28: [wifi: brcmfmac: fix 2.4GHz HT40 capability announcement](https://lore.kernel.org/linux-wireless/20261228124631.1248-1-robin.cohenselmon@protonmail.com/). It addresses a firmware `bw_cap` set returning `-EBADE` / `BCME_NOTDOWN` during `brcmf_enable_bw40_2g()`. The proposal retries the IOVAR after cycling the firmware interface down/up. The author tested on Raspberry Pi 5 / CYW43455 SDIO, not BCM4350 PCIe.
+
+### Exact comparison with this laptop's source and dump
+
+- The CachyOS `cachyos-7.4.0-5` `cfg80211.c` contains the older implementation: after the `bw_cap` set it does not retry on `-EBADE`; if the helper returns an error, `brcmf_cfg80211_attach()` clears `IEEE80211_HT_CAP_SUP_WIDTH_20_40`.
+- However, this laptop's current `iw phy` dump explicitly reports `Capabilities: 0x1062` and `HT20/HT40` on the 2.4-GHz band. Therefore the specific failure mode described by that patch — the driver stripping HT40 capability from the wiphy — is **not observed on this machine**. The helper apparently succeeds far enough for the capability to be exposed, or another path provides it.
+- `iw dev wlan0 info` still reports a 20-MHz current channel definition. The AP's cached HT Operation says primary channel 9, secondary offset above, width any. Capability advertisement and AP beacon data do not establish the association's negotiated width.
+- Consequently, this upstream patch is a useful comparison, but it is not currently a justified fix for this BCM4350. Do not add it to the active patch stack or build/load it solely because the symptom superficially resembles the patch title.
+
+### Remaining question
+
+Determine the *negotiated* station bandwidth from firmware STA_INFO v7 TX/RX ratespecs and association request/response IEs. If those show that the station actually negotiated HT20 despite both sides advertising HT40, then investigate coexistence, AP operation and firmware chanspec; if they show HT40, the `iw dev info` width alone was misleading. The local ratespec/association diagnostic code is not active while the stock module remains loaded.
+
+The patch post and source comparison are research evidence, not proof of cause or a runtime test. No module, firmware, regulatory setting or router configuration was changed for this review.
