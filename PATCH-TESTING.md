@@ -1,6 +1,6 @@
 # Patch test procedure
 
-Current candidate patches are on the branch dev/bcm4350-investigation. They are **experimental and not yet compiled**. First run the apply check and module build; do not install or load them on the live system yet.
+Current diagnostic patches are on the branch dev/bcm4350-investigation. Both have been successfully applied and compiled into brcmfmac.ko against the installed 7.4.0-6-cachyos build tree. MODPOST and BTF completed and vermagic matches. Runtime testing has not been performed; do not install or load the module yet.
 
 ## 1. Get the branch
 
@@ -43,7 +43,7 @@ Use the headers/build tree for the currently running kernel. This CachyOS kernel
     make -C "$KDIR" M="$MODDIR" clean
     make -C "$KDIR" M="$MODDIR" LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG modules
 
-Then check the artifact:
+Then check the artifact. The successful user-side build produced srcversion 45A29DEC3CEC7FFD0EF1854 and vermagic 7.4.0-6-cachyos SMP preempt mod_unload; the signer field was absent from the reported modinfo output:
 
     modinfo "$MODDIR/brcmfmac.ko" | grep -E 'filename|version|vermagic|signer'
 
