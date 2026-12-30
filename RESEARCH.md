@@ -542,3 +542,12 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 - All current patch files pass apply checks against seven CachyOS, upstream mainline, stable and LTS source refs. CachyOS remains the only source tree on which full module compilation has been confirmed so far.
 - The clean upstream ratespec patch remains uncompiled/unloaded. Do not describe the project as runtime-fixed or as a universal prebuilt module.
 - The user-supplied AirPortBrcmNIC root binary remains intentionally tracked for further reverse engineering; do not delete or replace it.
+
+
+## 2026-12-29 — ratespec edge-case review and VHT MCS 10/11 correction
+
+- A deeper review of upstream net/wireless/util.c found that cfg80211_calculate_bitrate_vht() accepts VHT MCS values through 11 (the table explicitly notes MCS 9–11 as used by some devices even though they are not in the original specification). All seven compatibility-target kernels v6.1.196, v6.6.166, v6.12.123, v6.18.71, v7.3.11 and v7.4 were checked and have the same `if (rate->mcs > 11)` guard.
+- The candidate decoders initially rejected VHT values above 9. That would unnecessarily discard firmware-reported MCS 10/11 and fall back to the legacy field. Both the clean upstream patch and diagnostic patch 0001 were corrected to accept values 0–11 while continuing to validate NSS in the range 1–8.
+- The same upstream cfg80211 source confirms its HT bitrate calculator rejects `rate->mcs >= 32`. Therefore HT MCS 32 must not be surfaced as an ordinary RATE_INFO_FLAGS_MCS value; the candidate's `value > 31` rejection and legacy fallback are intentional.
+- This correction changes one condition in each patch and does not alter patch hunk counts. The seven-source Actions matrix has been triggered again and must pass before treating the updated patch series as compatibility-verified.
+- This review demonstrates why source compatibility alone is insufficient: decoder semantics must agree with the exact cfg80211 rate calculation supported across the target kernel range.
