@@ -325,7 +325,7 @@ copy_if_readable() {
 # Remove common identifiers before creating anything intended for GitHub.
 sed -E \
     -e 's/([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}/<MAC-REDACTED>/g' \
-    -e 's/.*SSID.*/[SSID-bearing line redacted]/I' \\
+    -e 's/.*SSID.*/[SSID-bearing line redacted]/I' \
     -e 's/(BSSID[[:space:]]*[:=][[:space:]]*).*/\1<REDACTED>/I' \
     -e 's/^(Name:[[:space:]]*).*/\1<REDACTED>/I' \
     -e 's/(hostname[[:space:]]*[:=][[:space:]]*).*/\1<REDACTED>/I' \
