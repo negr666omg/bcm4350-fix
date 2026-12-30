@@ -27,7 +27,7 @@ HT/VHT MCS/NSS fields.
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
-@@ -3178,6 +3178,98 @@ brcmf_cfg80211_get_station_ibss(struct brcmf_if *ifp,
+@@ -3177,6 +3177,98 @@ brcmf_cfg80211_get_station_ibss(struct brcmf_if *ifp,
  	return 0;
  }
  
@@ -126,7 +126,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drive
  static s32
  brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
  			   const u8 *mac, struct station_info *sinfo)
-@@ -3244,14 +3336,18 @@ brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+@@ -3242,14 +3334,18 @@ brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
  		sinfo->rx_packets = le32_to_cpu(sta_info_le.rx_ucast_pkts);
  		sinfo->rx_packets += le32_to_cpu(sta_info_le.rx_mcast_pkts);
  		if (sinfo->tx_packets) {
@@ -149,7 +149,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drive
  		}
  		if (le16_to_cpu(sta_info_le.ver) >= 4) {
  			sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_BYTES);
-@@ -6465,6 +6561,51 @@ static void brcmf_wifi_prioritize_acparams(
+@@ -6464,6 +6560,51 @@ static void brcmf_wifi_prioritize_acparams(
  		  priority[4], priority[5], priority[6], priority[7]);
  }
  
@@ -201,7 +201,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drive
  static s32 brcmf_get_assoc_ies(struct brcmf_cfg80211_info *cfg,
  			       struct brcmf_if *ifp)
  {
-@@ -6540,7 +6681,11 @@ static s32 brcmf_get_assoc_ies(struct brcmf_cfg80211_info *cfg,
+@@ -6542,7 +6683,11 @@ static s32 brcmf_get_assoc_ies(struct brcmf_cfg80211_info *cfg,
  		conn_info->resp_ie = NULL;
  	}
  	brcmf_dbg(CONN, "req len (%d) resp len (%d)\n",
