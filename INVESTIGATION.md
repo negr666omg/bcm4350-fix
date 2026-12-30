@@ -525,3 +525,32 @@ At the time of this note, the run had started and was still queued/in progress; 
 - CI vermagic: `7.4.0-ga91cac057a7b-dirty SMP preempt mod_unload`, not the user's `7.4.0-6-cachyos`. Do not install the CI artifact.
 - Artifact: `brcmfmac-cachyos-7.4-build`, artifact ID `18222153775`, [download from the Actions run](https://github.com/negr666omg/bcm4350-fix/actions/runs/52707989285).
 - This patch reads and decodes firmware STA_INFO v7 ratespecs and adds diagnostics; it does **not** change firmware rate control, channel width, transmit power, or packet scheduling. It may correct the rates shown by `iw`, but a real throughput improvement has not been demonstrated. No runtime test has been performed.
+
+
+## Throughput investigation consolidation — 2026-12-30
+
+### Confirmed source findings
+
+- The matching CachyOS source already uses `DMA_BIDIRECTIONAL` for the PCIe msgbuf RX packet-ID pool. The upstream RX-DMA correction for a separate Ubuntu 7.0.0-48/DMAR regression is therefore already present here; do not reapply it without new DMAR evidence.
+- The driver is FullMAC: rate-control decisions live in firmware. The STA_INFO v7 decoder only fixes host-side rate reporting; it does not force MCS, HT40, transmit power, aggregation or firmware rate control.
+- The Broadcom ratespec encoding mask is `0x03000000`, HT `0x01000000`, VHT `0x02000000`. The previous `0x07000000` value in the separate upstream patch has been corrected. The follow-on debug patch still contains the old value as a *removed* diff line, not as compiled source.
+- The generic `brcmfmac4350c2-pcie.bin` remains the only firmware payload verified as compatible with this MacBookPro14,1. No board-matched replacement CLM/TXCAP or newer main firmware has been proven. Do not copy iPad C-4350, C-4355/Hawaii, or other board-specific files onto this Mac.
+
+### Diagnostic improvements now in the branch
+
+1. `0001-brcmfmac-rspec-and-assoc-diagnostics.patch`: decode STA_INFO v7 HT/VHT ratespecs and log association HT capability/operation IEs.
+2. `0003-brcmfmac-expose-sta-info-tx-retries.patch`: expose firmware's host-generated + firmware-generated TX retry counters via `station_info.tx_retries`, guarded by version and returned structure length.
+3. `0002-brcmfmac-bcm4350-firmware-asset-log.patch`: record which main firmware/NVRAM/CLM/TXCAP assets the driver actually selected.
+4. `scripts/collect-brcmfmac-diagnostics.sh`: one-command, read-only capture of PCIe link, module/firmware provenance, station/PHY/survey/ethtool/msgbuf stats and relevant kernel logs. It redacts MAC and SSID-bearing lines and leaves the active driver/network untouched.
+5. `scripts/build-local-brcmfmac.sh`: exact-kernel local build helper for the running `7.4.0-6-cachyos` system. It requires the exact local KDIR and Module.symvers, applies patch 0003 idempotently, backs up old build artefacts, builds with Clang/LLVM and `KCFLAGS=-DDEBUG`, verifies vermagic and refuses MODPOST unresolved-symbol warnings. It does not install, load, unload, replace or reboot.
+
+### CI evidence
+
+- Compatibility workflow [run 52720351566](https://github.com/negr666omg/bcm4350-fix/actions/runs/52720351566): all 7 source refs passed the maintained diagnostic patch stack (CachyOS 7.4, Linux 7.4, 7.3.11, 6.18.71, 6.12.123, 6.6.166, 6.1.196).
+- Build workflow [run 52720351603](https://github.com/negr666omg/bcm4350-fix/actions/runs/52720351603): patched `debug.o`, `cfg80211.o`, brcmfmac and WCC compiled and linked; artifact uploaded.
+- CI is still a compile/link smoke test only: `modules_prepare` does not generate a complete `Module.symvers`, so MODPOST was allowed to emit 225+ unresolved-symbol warnings. CI vermagic `7.4.0-ga91cac057a7b-dirty` does not match the user's `7.4.0-6-cachyos`. Do not install the CI artifact.
+- Exact-kernel build must be performed locally using the helper. It explicitly requires the user's local `Module.symvers`; if the current kernel package does not provide it, stop rather than forcing MODPOST.
+
+### What remains unproven
+
+There is still no measured throughput fix. The likely external constraint is a crowded 2.4 GHz band with overlapping nearby BSSs, but it is not established as the sole cause. The next useful evidence is one consolidated local diagnostic capture, especially negotiated HT IEs, decoded firmware TX/RX rates, retry count, PCIe link width/speed, msgbuf flow-ring state and current-boot DMA/IOMMU/AER errors. Only after these data are reviewed should any runtime module test be planned.
