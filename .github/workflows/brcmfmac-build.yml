@@ -200,16 +200,32 @@ jobs:
           test -s "$CORE" && test -s "$WCC"
           BASELINE_VERMAGIC="$(modinfo -F vermagic "$CORE")"
           BASELINE_SRCVERSION="$(modinfo -F srcversion "$CORE")"
+          BASELINE_WCC_VERMAGIC="$(modinfo -F vermagic "$WCC")"
           BASELINE_WCC_SRCVERSION="$(modinfo -F srcversion "$WCC")"
           BASELINE_MODULE_SIZE="$(scripts/module-struct-size.sh "$CORE")"
+
+          echo "Observed unpatched baseline fingerprints:"
+          echo "  source commit: $CACHYOS_SOURCE_SHA"
+          echo "  clang: $(clang --version | head -n 1)"
+          echo "  core vermagic: $BASELINE_VERMAGIC"
+          echo "  core srcversion: $BASELINE_SRCVERSION (expected $EXPECTED_CORE_SRCVERSION)"
+          echo "  core struct section: $BASELINE_MODULE_SIZE bytes (expected $EXPECTED_MODULE_SIZE)"
+          echo "  WCC vermagic: $BASELINE_WCC_VERMAGIC"
+          echo "  WCC srcversion: $BASELINE_WCC_SRCVERSION (expected $EXPECTED_WCC_SRCVERSION)"
+
+          mismatch=0
           [[ "$BASELINE_VERMAGIC" == "$EXPECTED_VERMAGIC" ]] ||
-            { echo "::error::Unpatched vermagic mismatch."; exit 1; }
+            { echo "::error::Unpatched vermagic mismatch."; mismatch=1; }
           [[ "$BASELINE_SRCVERSION" == "$EXPECTED_CORE_SRCVERSION" ]] ||
-            { echo "::error::Unpatched source does not reproduce the installed stock brcmfmac srcversion."; exit 1; }
+            { echo "::error::Unpatched source does not reproduce the installed stock brcmfmac srcversion."; mismatch=1; }
           [[ "$BASELINE_MODULE_SIZE" == "$EXPECTED_MODULE_SIZE" ]] ||
-            { echo "::error::Unpatched .gnu.linkonce.this_module size does not match the running kernel."; exit 1; }
+            { echo "::error::Unpatched .gnu.linkonce.this_module size does not match the running kernel."; mismatch=1; }
+          [[ "$BASELINE_WCC_VERMAGIC" == "$EXPECTED_VERMAGIC" ]] ||
+            { echo "::error::Unpatched WCC vermagic mismatch."; mismatch=1; }
           [[ "$BASELINE_WCC_SRCVERSION" == "$EXPECTED_WCC_SRCVERSION" ]] ||
-            { echo "::error::Unpatched WCC srcversion mismatch."; exit 1; }
+            { echo "::error::Unpatched WCC srcversion mismatch."; mismatch=1; }
+          (( mismatch == 0 )) ||
+            { echo "::error::Unpatched stock baseline fingerprint mismatch; refusing to build the patched driver."; exit 1; }
           echo "Unpatched stock-source baseline verified: srcversion=$BASELINE_SRCVERSION, struct_size=$BASELINE_MODULE_SIZE bytes, WCC=$BASELINE_WCC_SRCVERSION"
 
       - name: Apply maintained driver patches

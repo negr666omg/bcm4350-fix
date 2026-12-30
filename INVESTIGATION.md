@@ -869,3 +869,31 @@ No Wi-Fi settings, firmware, kernel modules or router configuration were changed
 - The observed stock .gnu.linkonce.this_module size is 1344 bytes, not the previous failed artifact size of 1216 bytes. Do not infer the old candidate source/config root cause from this alone; the previous artifact was built without this measured stock-size gate.
 - The ABI publisher has not yet completed, no ABI archive has been committed, and no new driver artifact exists. The new CI test must pass before publishing a format-2 ABI snapshot.
 - Stock brcmfmac remains loaded. No module install/unload/reload, firmware modification or reboot was performed.
+
+## 26. ABI snapshot published; strict source-baseline gate now active (2026-12-30)
+
+### ABI snapshot publication
+
+- The user successfully ran `scripts/publish-kernel-abi.sh` without sudo on the normal account.
+- Published archive: `reports/kernel-abi-20261230-153022.tar.gz`.
+- Archive commit: `a8473670b4abb761c01c24bce893834e594a9123`.
+- Recorded kernel release/vermagic: `7.4.0-6-cachyos` / `7.4.0-6-cachyos SMP preempt mod_unload`.
+- Recorded stock core srcversion: `099C962907CEF43231D3E4D`.
+- Recorded stock WCC srcversion: `48FEB72B5C763DD2CF59B61`.
+- Measured stock `.gnu.linkonce.this_module` section size: **1344 bytes**.
+- The archive contains only kernel ABI build evidence and stock fingerprints; the hardware mega-dump was not rerun and no stock module binary was published.
+
+### CI evidence
+
+- Exact-ABI run #87 (commit `cb554bc`) passed both synthetic ELF parser cases (low and multi-digit section indexes) and the A1708 NVRAM audit tests. It ran before the new ABI archive was present and correctly skipped module compilation/package creation.
+- Exact-ABI run #88 (commit `a847367`) restored the ABI archive, prepared the CachyOS source, compiled the unpatched `brcmfmac`/WCC baseline, and emitted no MODPOST warnings or unresolved-symbol failures. It then failed the deliberate stock-core `srcversion` equality gate: the newly built source version did not match `099C962907CEF43231D3E4D`. The step stopped before applying the project's diagnostic patches; no artifact was uploaded.
+- The baseline build's expected section size is 1344 bytes and vermagic target is 7.4.0-6-cachyos. The previous log did not print the *observed* core/WCC srcversions or the observed section size before stopping, so those values remain unknown until a diagnostic rerun.
+- Official CachyOS package metadata for linux-cachyos 7.4.0-6 points to source archive/tag `cachyos-7.4.0-5`; that tag resolves to commit `a91cac057a7b6593b1bc9766df1c0e5426d2819a`, the same source commit printed by exact-ABI run #88. The package's additional `dkms-clang.patch` changes only `scripts/Makefile.clang` and `scripts/Makefile.warn`, not brcmfmac files. Therefore a simple wrong source branch is not currently supported as the explanation.
+- Linux `scripts/mod/sumversion.c` calculates srcversion from module object source files and selected same-directory dependencies recorded in Kbuild `.cmd` files. A mismatch can indicate a difference in the source/dependency file set or in the actual set of objects used; it is not explained by vermagic or `struct module` size alone.
+
+### Diagnostic-only workflow change
+
+- Updated `.github/workflows/brcmfmac-build.yml` to print the observed unpatched core/WCC vermagic and srcversions, core `.gnu.linkonce.this_module` size, source commit, and CI Clang version **before** checking any fingerprint.
+- Changed the comparison block to report all mismatches in one run instead of exiting on the first failure. It still fails closed if any core/WCC vermagic, srcversion or structure-size fingerprint differs.
+- No changes were made to driver patches, firmware, NVRAM or the installed system. No module was installed, loaded, unloaded or reloaded.
+- Next: use the diagnostic output to isolate whether the core srcversion, WCC srcversion, object section size, or more than one fingerprint differs. Do not remove the srcversion gate or produce/install an artifact until the stock-source baseline genuinely reproduces the laptop's installed module fingerprints.
