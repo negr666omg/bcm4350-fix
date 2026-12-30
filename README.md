@@ -36,7 +36,7 @@ The collector captures:
 - selected BCM4350 firmware/NVRAM/CLM/TXCAP filenames and hashes, plus a whitelist of relevant NVRAM board parameters;
 - current-boot Broadcom, firmware, PCIe/AER, DMA and IOMMU kernel messages;
 - the running kernel's config, `Module.symvers` and generated build headers where readable;
-- source-tree Git identity and hashes of relevant brcmfmac source files.
+- hashes of relevant brcmfmac source files, plus source-tree Git metadata only when the source tree is an independent Git checkout.
 
 The dump does **not** copy firmware payloads, Wi-Fi passwords, NetworkManager connection profiles, private keys or the whole kernel source tree. MAC/BSSID, SSID, serial/UUID and home-directory identifiers are redacted from the text report. The resulting archive is committed to this **public** GitHub repository, so review the generated report before publishing if your machine contains unusual identifying log messages.
 
