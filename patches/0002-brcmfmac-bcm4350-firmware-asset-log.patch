@@ -24,7 +24,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/n
  	brcmf_pcie_adjust_ramsize(devinfo, (u8 *)fw->data, fw->size);
  
 +	if (devinfo->ci->chip == BRCM_CC_4350_CHIP_ID)
-+		brcmf_info("BCM4350 assets: fw=%s (%zu) reset=%#x "
++		brcmf_info(bus, "BCM4350 assets: fw=%s (%zu) reset=%#x "
 +			   "nvram=%s (%u) clm=%s (%zu) txcap=%s (%zu) "
 +			   "TCM=%#x+%#x board=%s antenna=%s OTP=%u\n",
 +			   devinfo->fw_name, fw->size,
