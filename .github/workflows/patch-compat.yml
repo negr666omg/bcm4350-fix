@@ -42,6 +42,13 @@ jobs:
       - name: Check out BCM4350 patch repository
         uses: actions/checkout@v4
 
+      - name: Validate shell scripts
+        run: |
+          set -euo pipefail
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
+
       - name: Fetch only brcmfmac source files
         env:
           KERNEL_REPOSITORY: ${{ matrix.repository }}
