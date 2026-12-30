@@ -650,3 +650,13 @@ A Linux wireless patch was posted on 2026-12-28: [wifi: brcmfmac: fix 2.4GHz HT4
 Determine the *negotiated* station bandwidth from firmware STA_INFO v7 TX/RX ratespecs and association request/response IEs. If those show that the station actually negotiated HT20 despite both sides advertising HT40, then investigate coexistence, AP operation and firmware chanspec; if they show HT40, the `iw dev info` width alone was misleading. The local ratespec/association diagnostic code is not active while the stock module remains loaded.
 
 The patch post and source comparison are research evidence, not proof of cause or a runtime test. No module, firmware, regulatory setting or router configuration was changed for this review.
+
+
+## 16. Validation after collector metadata fix — 2026-12-30
+
+The collector's source-tree Git guard was committed as `3fd1bcab4d052388f5465e480dff73d16e9cab6e`. GitHub Actions completed successfully for that commit:
+
+- [Patch compatibility run 52741304800](https://github.com/negr666omg/bcm4350-fix/actions/runs/52741304800): all seven apply-check matrix targets passed (CachyOS 7.4.0-5, Linux 7.4, 7.3.11, 6.18.71, 6.12.123, 6.6.166 and 6.1.196); shell syntax checks passed.
+- [CachyOS 7.4 compile run 52741304733](https://github.com/negr666omg/bcm4350-fix/actions/runs/52741304733): compile smoke-test job succeeded.
+
+These are code/patch compatibility checks only. They do not prove a runtime throughput fix and do not make CI module artifacts suitable for installation on the laptop. Later commits in this documentation sequence only changed Markdown files.
