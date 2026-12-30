@@ -287,3 +287,76 @@ Interpretation:
 
 - Association-only diagnostics patch `0002-brcmfmac-assoc-ht-ies-diagnostics.patch` was pulled and `git apply --check` plus `git apply` completed without error against the existing source tree. No build/install was performed by this command sequence.
 - Before any custom module is loaded, obtain full (not grep-truncated) HT Capabilities/HT Operation details for the associated AP, compile the patched source, and review loaded-module risk. Keep the existing stock module active until a deliberate, reversible test is planned.
+
+
+## 13. Full associated-AP scan dump — 2026-12-30
+
+Source: user-provided unfiltered output of `sudo iw dev wlan0 scan dump` for the associated BSSID.
+
+```text
+BSS 50:ff:20:bd:e5:67(on wlan0) -- associated
+    last seen: 4193.110s [boottime]
+    TSF: 0 usec (0d, 00:00:00)
+    freq: 2452.0
+    beacon interval: 100 TUs
+    capability: ESS Privacy ShortSlotTime APSD (0x0c11)
+    signal: -41.00 dBm
+    last seen: 580277 ms ago
+    SSID: Keenetic-5623
+    Supported rates: 1.0* 2.0* 5.5* 11.0* 9.0 18.0 36.0 54.0
+    DS Parameter set: channel 9
+    Extended supported rates: 6.0 12.0 24.0 48.0
+    Country: RU Environment: Indoor/Outdoor
+        Channels [1 - 13] @ 20 dBm
+    TIM: DTIM Count 0 DTIM Period 1 Bitmap Control 0x0 Bitmap[0] 0x0
+    RSN: Version 1; CCMP group/pairwise; PSK
+    WPS: Version 1.0; configured; AP setup locked
+    ERP: Barker_Preamble_Mode
+    HT capabilities:
+        Capabilities: 0x11ee
+            HT20/HT40
+            SM Power Save disabled
+            RX HT20 SGI
+            RX HT40 SGI
+            TX STBC
+            RX STBC 1-stream
+            Max AMSDU length: 3839 bytes
+            DSSS/CCK HT40
+        Maximum RX AMPDU length 65535 bytes (exponent: 0x003)
+        Minimum RX AMPDU time spacing: 4 usec (0x05)
+        HT RX MCS rate indexes supported: 0-15, 32
+        HT TX MCS rate indexes are undefined
+    HT operation:
+        primary channel: 9
+        secondary channel offset: above
+        STA channel width: any
+        RIFS: 0
+        HT protection: no
+        non-GF present: 1
+        OBSS non-GF present: 0
+        dual beacon: 0
+        dual CTS protection: 0
+        STBC beacon: 0
+        L-SIG TXOP Prot: 0
+        PCO active: 0
+        PCO phase: 0
+    WMM: Parameter version 1; u-APSD
+        BE: CW 15-1023, AIFSN 3
+        BK: CW 15-1023, AIFSN 7
+        VI: CW 7-15, AIFSN 2, TXOP 3008 usec
+        VO: CW 3-7, AIFSN 2, TXOP 1504 usec
+    BSS Load:
+        station count: 4
+        channel utilisation: 90/255
+        available admission capacity: 31250 [*32us]
+```
+
+### Interpretation
+
+- AP advertises HT20/HT40 and HT Operation on primary channel 9 with secondary channel above (channel 13). Thus the AP's beacon advertises a 40 MHz-capable HT configuration; it does not prove this client negotiated 40 MHz.
+- AP advertises RX MCS 0–15, consistent with two spatial streams being supported by the AP for reception. Client `iw phy` previously showed HT MCS 0–15 too; actual negotiated NSS/MCS remains unknown until reading station v7 ratespec or association frames.
+- WMM is present, so the common HT prerequisite of WMM is not visibly missing from this AP beacon.
+- BSS Load channel utilization is 90/255 ≈ 35.3%, with 4 associated stations. This is the AP's reported channel-utilization snapshot, not an independent measurement of all neighboring-network airtime.
+- The AP's 40 MHz secondary channel overlaps a broad portion of the already crowded 2.4 GHz band. This supports RF contention/overlap as a plausible contributor, but does not yet prove it is the throughput bottleneck.
+- The beacon's Supported Rates include legacy rates; that is normal and does not mean an associated client is limited to legacy mode.
+- Need still inspect the client's association request and AP association response HT IEs. If request has no HT Capabilities, investigate client driver/firmware association setup. If both contain HT and AP Operation says 40 MHz, the v7 ratespec will distinguish negotiated 20/40 MHz and MCS/NSS.
