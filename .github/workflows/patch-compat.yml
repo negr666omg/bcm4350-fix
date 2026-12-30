@@ -56,10 +56,12 @@ jobs:
             drivers/net/wireless/broadcom/brcm80211/brcmfmac
           git -C linux checkout "$KERNEL_REF"
 
-      - name: Verify both patches apply cleanly
+      - name: Verify diagnostic and upstream patches apply cleanly
         run: |
           set -euo pipefail
           git -C linux apply --check \
             "$GITHUB_WORKSPACE/patches/0001-brcmfmac-rspec-and-assoc-diagnostics.patch"
           git -C linux apply --check \
             "$GITHUB_WORKSPACE/patches/0002-brcmfmac-bcm4350-firmware-asset-log.patch"
+          git -C linux apply --check \
+            "$GITHUB_WORKSPACE/patches/upstream/0001-brcmfmac-report-sta-info-v7-ratespec.patch"
