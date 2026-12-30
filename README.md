@@ -67,6 +67,12 @@ Use GitHub Actions for source compatibility checks and compile smoke tests. CI a
 
 The old local build helper remains only for exceptional, explicitly approved use. It refuses to run unless `ALLOW_LOCAL_BRCMFMAC_BUILD=1` is set, and stores all outputs under this repository. Ordinary investigation must not invoke it.
 
+## AI-agent instructions
+
+- `AGENTS.md` is the canonical project context and mandatory safety/documentation policy for coding agents (not every AI tool auto-loads it).
+- `CLAUDE.md` and `.github/copilot-instructions.md` point supported agents to the canonical instructions.
+- Agents must append findings and test results to `INVESTIGATION.md` for every meaningful change.
+
 ## Investigation notes
 
 - `INVESTIGATION.md` — dated findings, logs, hypotheses and open questions.
