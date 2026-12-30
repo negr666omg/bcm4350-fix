@@ -2,6 +2,25 @@
 
 # Patch test procedure
 
+## Preferred current procedure
+
+The one-command, exact-kernel workflow supersedes the older manual commands below:
+
+```bash
+git -C "$HOME/src/bcm4350-fix" pull --ff-only &&
+bash "$HOME/src/bcm4350-fix/scripts/build-local-brcmfmac.sh"
+```
+
+This builds only against the running `7.4.0-6-cachyos` kernel, requires its local `Module.symvers`, backs up previous test modules and rejects MODPOST unresolved symbols or a vermagic mismatch. It does not install or load modules.
+
+To collect the runtime evidence needed to determine the actual throughput bottleneck:
+
+```bash
+bash "$HOME/src/bcm4350-fix/scripts/collect-brcmfmac-diagnostics.sh"
+```
+
+Both scripts are in CI syntax-checked. The TX retry patch's exact `patch -p7` application path is also exercised by the CachyOS build workflow.
+
 Current branch: `dev/bcm4350-investigation`.
 
 **Current verified status (2026-12-30):**
@@ -74,6 +93,10 @@ Patch 0002:
 - Logs the main firmware, NVRAM, CLM, and TXCAP base names and sizes, reset vector, TCM base/size, board type, antenna SKU, and OTP-valid state for BCM4350.
 - Does not change firmware selection or firmware download.
 
+Patch 0003:
+- Exposes firmware's host-generated and firmware-generated TX retry counters through `station_info.tx_retries`, after checking STA_INFO version and returned structure length.
+- This is diagnostic only; it does not change retry policy or packet transmission.
+
 Neither patch forces HT40, modifies transmit power, changes regulatory limits, or alters the firmware image. The first test objective is to learn whether the reported 6/18 Mbit/s rates were incorrectly labelled as legacy and to capture actual association HT parameters.
 
 ## 6. Do not install yet
@@ -104,7 +127,7 @@ This checksum has not yet been compared with the user's local file. If it differ
 
 ## 8. Upstream source compatibility matrix
 
-The GitHub Actions workflow `.github/workflows/patch-compat.yml` runs `git apply --check` for both patches against these source refs:
+The GitHub Actions workflow `.github/workflows/patch-compat.yml` checks the maintained diagnostic stack (patches 0001, 0003 and firmware-asset patch 0002) against these source refs:
 
 | Kernel source | Ref | Purpose |
 |---|---|---|
@@ -135,7 +158,7 @@ Do **not** apply this patch on top of diagnostic patch 0001: both change the sam
 
 Then build using the same KDIR/LLVM settings described above. This clean patch has not yet been compiled; the earlier successful `.ko` build used diagnostic patches 0001 and 0002.
 
-GitHub Actions also checks the clean upstream patch against the same source-ref matrix. A successful apply check confirms patch applicability only, not a successful build or runtime operation.
+The clean upstream candidate is not part of the maintained compatibility workflow. Its last matrix attempt failed at the `cfg80211.c` context on the tested 7.3/7.4 trees, even though the maintained diagnostic stack passed. Treat it as a separate, unvalidated candidate until it is rebased and retested per kernel version. The current supported branch path is the diagnostic stack described above.
 
 
 ## 11. Apple kext static-analysis report
