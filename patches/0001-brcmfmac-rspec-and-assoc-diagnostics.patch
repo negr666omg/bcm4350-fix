@@ -82,7 +82,7 @@ diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drive
 +		rate->mcs = value & 0x0f;
 +		rate->nss = (rspec & BRCMF_RSPEC_VHT_NSS_MASK) >>
 +			    BRCMF_RSPEC_VHT_NSS_SHIFT;
-+		if (rate->mcs > 9 || !rate->nss || rate->nss > 8)
++		if (rate->mcs > 11 || !rate->nss || rate->nss > 8)
 +			return false;
 +		rate->flags |= RATE_INFO_FLAGS_VHT_MCS;
 +		break;
