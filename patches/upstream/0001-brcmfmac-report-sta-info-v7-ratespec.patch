@@ -1,0 +1,144 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: bcm4350-fix research <noreply@example.invalid>
+Date: Wed, 30 Dec 2026 04:00:00 +0000
+Subject: [PATCH] brcmfmac: report station rates from STA_INFO v7 ratespec
+
+Decode the HT and VHT tx_rspec/rx_rspec fields returned by STA_INFO
+version 7. Check the returned structure length before reading each field.
+Keep the existing legacy-rate fallback for older structures, short replies,
+and unsupported encodings.
+
+This patch changes rate reporting only; it does not change firmware,
+association, rate control, transmit power, or regulatory behaviour.
+
+---
+ drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c | 97 +++++++++++++++++++++++++++++++-
+ 1 file changed, 93 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+@@ -3177,4 +3177,97 @@
+ 	return 0;
+ }
+ 
+ static s32
++#define BRCMF_RSPEC_RATE_MASK		0x000000ff
++#define BRCMF_RSPEC_VHT_NSS_MASK	0x000000f0
++#define BRCMF_RSPEC_VHT_NSS_SHIFT	4
++#define BRCMF_RSPEC_BW_MASK		0x00070000
++#define BRCMF_RSPEC_BW_20MHZ		0x00010000
++#define BRCMF_RSPEC_BW_40MHZ		0x00020000
++#define BRCMF_RSPEC_BW_80MHZ		0x00030000
++#define BRCMF_RSPEC_BW_160MHZ	0x00040000
++#define BRCMF_RSPEC_SGI			0x00800000
++#define BRCMF_RSPEC_ENCODING_MASK	0x07000000
++#define BRCMF_RSPEC_ENCODE_HT		0x01000000
++#define BRCMF_RSPEC_ENCODE_VHT		0x02000000
++
++static bool brcmf_rspec_to_rate_info(u32 rspec, struct rate_info *rate)
++{
++	struct rate_info parsed = {};
++	u32 bw = rspec & BRCMF_RSPEC_BW_MASK;
++	u32 encoding = rspec & BRCMF_RSPEC_ENCODING_MASK;
++	u32 value = rspec & BRCMF_RSPEC_RATE_MASK;
++
++	switch (bw) {
++	case 0:
++	case BRCMF_RSPEC_BW_20MHZ:
++		parsed.bw = RATE_INFO_BW_20;
++		break;
++	case BRCMF_RSPEC_BW_40MHZ:
++		parsed.bw = RATE_INFO_BW_40;
++		break;
++	case BRCMF_RSPEC_BW_80MHZ:
++		parsed.bw = RATE_INFO_BW_80;
++		break;
++	case BRCMF_RSPEC_BW_160MHZ:
++		parsed.bw = RATE_INFO_BW_160;
++		break;
++	default:
++		return false;
++	}
++
++	switch (encoding) {
++	case BRCMF_RSPEC_ENCODE_HT:
++		if (value > 31)
++			return false;
++		parsed.flags |= RATE_INFO_FLAGS_MCS;
++		parsed.mcs = value;
++		break;
++	case BRCMF_RSPEC_ENCODE_VHT:
++		parsed.mcs = value & 0x0f;
++		parsed.nss = (rspec & BRCMF_RSPEC_VHT_NSS_MASK) >>
++			     BRCMF_RSPEC_VHT_NSS_SHIFT;
++		if (parsed.mcs > 9 || !parsed.nss || parsed.nss > 8)
++			return false;
++		parsed.flags |= RATE_INFO_FLAGS_VHT_MCS;
++		break;
++	default:
++		return false;
++	}
++
++	if (rspec & BRCMF_RSPEC_SGI)
++		parsed.flags |= RATE_INFO_FLAGS_SHORT_GI;
++
++	*rate = parsed;
++	return true;
++}
++
++static bool
++brcmf_sta_info_get_rate(const struct brcmf_sta_info_le *sta_info, bool tx,
++			struct rate_info *rate)
++{
++	size_t required_len;
++	u16 info_len = le16_to_cpu(sta_info->len);
++	u16 version = le16_to_cpu(sta_info->ver);
++	u32 rspec;
++
++	memset(rate, 0, sizeof(*rate));
++	if (version < 7)
++		return false;
++
++	if (tx) {
++		required_len = offsetof(struct brcmf_sta_info_le, v7.tx_rspec) +
++			       sizeof(sta_info->v7.tx_rspec);
++		if (info_len < required_len)
++			return false;
++		rspec = le32_to_cpu(sta_info->v7.tx_rspec);
++	} else {
++		required_len = offsetof(struct brcmf_sta_info_le, v7.rx_rspec) +
++			       sizeof(sta_info->v7.rx_rspec);
++		if (info_len < required_len)
++			return false;
++		rspec = le32_to_cpu(sta_info->v7.rx_rspec);
++	}
++
++	return brcmf_rspec_to_rate_info(rspec, rate);
++}
+ static s32
+@@ -3242,14 +3335,18 @@ brcmf_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+ 		sinfo->rx_packets = le32_to_cpu(sta_info_le.rx_ucast_pkts);
+ 		sinfo->rx_packets += le32_to_cpu(sta_info_le.rx_mcast_pkts);
+ 		if (sinfo->tx_packets) {
+ 			sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_BITRATE);
+-			sinfo->txrate.legacy =
+-				le32_to_cpu(sta_info_le.tx_rate) / 100;
++			if (!brcmf_sta_info_get_rate(&sta_info_le, true,
++						     &sinfo->txrate))
++				sinfo->txrate.legacy =
++					le32_to_cpu(sta_info_le.tx_rate) / 100;
+ 		}
+ 		if (sinfo->rx_packets) {
+ 			sinfo->filled |= BIT_ULL(NL80211_STA_INFO_RX_BITRATE);
+-			sinfo->rxrate.legacy =
+-				le32_to_cpu(sta_info_le.rx_rate) / 100;
++			if (!brcmf_sta_info_get_rate(&sta_info_le, false,
++						     &sinfo->rxrate))
++				sinfo->rxrate.legacy =
++					le32_to_cpu(sta_info_le.rx_rate) / 100;
+ 		}
+ 		if (le16_to_cpu(sta_info_le.ver) >= 4) {
+ 			sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_BYTES);
+-- 
+2.52.0
