@@ -388,3 +388,15 @@ The unified-diff hunk line counts were checked mechanically. This is not equival
 - The parser still checks the version and individual field boundary before reading either ratespec. The diagnostic log checks the end boundary of both fields before printing them.
 - Patch 0001 now has 163 added lines and 4 replaced lines. Its four hunks were rechecked against the exact CachyOS source content after this edit; all hunk contexts and declared line counts match.
 - This remains source-context verification only. The actual git apply --check and kernel module build are still pending on the user's machine.
+
+
+### Linux-firmware 2026-11-24 reference
+- An external source census, nullmoth/liberator/docs/brcmfmac-scope.md, records the Linux-firmware tag 20261124 main image brcm/brcmfmac4350c2-pcie.bin as 623304 bytes with SHA-256 423c2373faf403ce39c822312f8f4810e63f5b67ea62bfd60552af119591b115.
+- The same census lists brcmfmac4350-pcie.bin as 626140 bytes, SHA-256 5691d1e0ceb70baf18efb7a0ec6cb84feb9edd2d0700c525b42930c4e7e4b845.
+- This supports the current finding that the widely distributed BCM4350C2 Linux firmware is still the old 7.35.180.133 image. The report's hashes have not yet been compared against the user's locally installed decompressed blob; do not claim a match until the user runs the checksum command.
+- No newer Apple-specific main firmware file was found in the checked Linux-firmware inventory. The Apple 7.77 payload from Monterey remains a separate offload image, not a Linux main firmware candidate.
+
+### Firmware asset logging patch refined
+- Patch 0002 now logs the firmware, NVRAM, CLM, and TXCAP base names as well as payload sizes, reset vector, TCM base/size, board type, antenna SKU, and OTP-valid state.
+- The base names plus board/antenna metadata allow the attempted board-specific firmware filename to be reconstructed; the firmware API does not expose the original on-disk path after loading.
+- This remains read-only logging and does not change firmware selection or radio operation.
