@@ -33,10 +33,11 @@ strings -a -t x "$KEXT" |
   head -n 250 || true
 echo
 
-for sym in _wlc_ol_up _wlc_ol_dpc _wlc_bmac_set_channel _wlc_bmac_set_chanspec _wlc_phy_chanspec_set _wlc_phy_channel _wlc_phy_init _wlc_ratesel_upd _wlc_ratesel_init; do
+for sym in _wlc_ol_up _wlc_ol_dpc _wlc_phy_init _wlc_phy_chanspec_set _wlc_phy_chanspec_set_acphy _wlc_phy_chanspec_set_htphy _wlc_phy_chanspec_set_nphy _wlc_phy_chanspec_shm_set _wlc_ratespec2wlrspec _wlc_ratesel_init _wlc_ratesel_pick_rate _wlc_ratesel_gettxrate _wlc_ratesel_upd_txs_ampdu; do
   if grep -Eq "[[:space:]]${sym}$" /tmp/AirPortBrcmNIC.symbols; then
     echo "=== DISASSEMBLY: $sym ==="
-    llvm-objdump --macho --disassemble --dis-symname "$sym" "$KEXT" | head -n 220 || true
+    llvm-objdump --macho --disassemble --dis-symname "$sym" "$KEXT" > /tmp/AirPortBrcmNIC.disassembly 2>&1 || true
+    sed -n '1,180p' /tmp/AirPortBrcmNIC.disassembly
     echo
   fi
 done
