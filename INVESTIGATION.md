@@ -660,3 +660,39 @@ The collector's source-tree Git guard was committed as `3fd1bcab4d052388f5465e48
 - [CachyOS 7.4 compile run 52741304733](https://github.com/negr666omg/bcm4350-fix/actions/runs/52741304733): compile smoke-test job succeeded.
 
 These are code/patch compatibility checks only. They do not prove a runtime throughput fix and do not make CI module artifacts suitable for installation on the laptop. Later commits in this documentation sequence only changed Markdown files.
+
+
+## 17. Follow-up live association snapshot — 2026-12-30 06:43 local
+
+User-provided output from `iw dev`, `iw dev wlan0 link` and `iw dev wlan0 station dump`:
+
+```text
+Interface wlan0
+  channel 9 (2452 MHz), width: 20 MHz, center1: 2452 MHz
+Connected to <REDACTED-BSSID>
+  SSID: <REDACTED-SSID>
+  freq: 2452.0
+  signal: -33 dBm
+  rx bitrate: 6.0 MBit/s
+  tx bitrate: 24.0 MBit/s
+  RX: 234317448 bytes (414354 packets)
+  TX: 82027969 bytes (129487 packets)
+Station:
+  authorized: yes
+  authenticated: yes
+  associated: yes
+  tx failed: 2
+  signal: -33 dBm
+  tx bitrate: 24.0 MBit/s
+  rx bitrate: 6.0 MBit/s
+  connected time: 19088 seconds
+```
+
+Interpretation:
+- RSSI improved from the previous snapshot's approximately `-42 dBm` to `-33 dBm`; weak received signal is not a plausible explanation for the current association's low reported rates.
+- The interface still reports an explicit 20 MHz channel definition on channel 9 / 2452 MHz.
+- The 6/24 Mbit/s figures remain from the stock `brcmfmac` module and must not be treated as true HT MCS/NSS/ratespec until the local decoder is active and validated.
+- `tx failed: 2` is a cumulative counter, not a retry percentage or sustained-load measurement.
+- No throughput test or controlled before/after comparison was included in this snapshot.
+
+No driver, firmware, regulatory or router settings were changed.
