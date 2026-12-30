@@ -56,7 +56,7 @@ The branch carries a GitHub Actions patch-apply matrix for the clean upstream ca
 - Linux 7.4
 - the CachyOS source ref `cachyos-7.4.0-5` used for the user's installed 7.4.0-6-cachyos headers.
 
-The patch contexts have been checked against all of these source snapshots. The Actions workflow runs actual `git apply --check`; this is a patch-compatibility check, not a compilation or runtime test for every matrix entry.
+The GitHub Actions workflow has now completed successfully: both diagnostic patches and the clean upstream ratespec patch passed actual `git apply --check` on all seven source snapshots. This is a patch-compatibility check, not a compilation or runtime test for every matrix entry.
 
 Confirmed build so far:
 - Both patches applied to a clean copy of CachyOS source `cachyos-7.4.0-5`.
@@ -68,6 +68,8 @@ Confirmed build so far:
 The standalone command used `M=$MODDIR` to enter the brcmfmac directory directly. That bypasses the parent `brcm80211/Makefile`, which normally adds `-DDEBUG` when `CONFIG_BRCMDBG=y`. Therefore the standalone test needed `KCFLAGS=-DDEBUG`. A normal in-tree kernel build does not need this manual workaround.
 
 ## Apple kext and OpenBCM research boundary
+
+The retained `AirPortBrcmNIC` has now been analysed by a successful GitHub Actions job. See [APPLE-KEXT-STATIC-ANALYSIS.md](APPLE-KEXT-STATIC-ANALYSIS.md) for the symbol map and conclusions. The report confirms separate Apple PHY/channel dispatch, AC-PHY/HT-PHY/N-PHY channel implementations, Apple ratespec conversion and host rate-selection routines, as well as a separate Apple offload message transport. This reinforces the FullMAC boundary: do not port Apple PHY register programming or rate-selection internals directly into Linux brcmfmac.
 
 The user-supplied `AirPortBrcmNIC` is retained in this repository as a static-analysis reference. It is not a Linux firmware image.
 
@@ -81,7 +83,7 @@ Use OpenBCM as a secondary research source, not as the Linux driver implementati
 
 ## Next stages
 
-1. Let the Actions matrix verify actual patch application for all three patches against the listed upstream stable/mainline refs.
+1. Keep the successful seven-source `git apply --check` matrix green as patch files evolve.
 2. Build the clean upstream patch by itself against the user's kernel build tree; the earlier successful build compiled the diagnostic patch set, not this clean patch.
 3. Review the clean functional patch for kernel coding style and prepare a conventional upstream submission with a precise commit message and a `Signed-off-by` from the actual author.
 4. Use existing `brcmfmac` tracepoints and non-disruptive reads to collect live firmware/association evidence.
