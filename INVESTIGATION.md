@@ -510,3 +510,18 @@ A GitHub Actions compile workflow was added at `.github/workflows/brcmfmac-build
 Workflow run ID: `52707989285`.
 Commit: `0f416e9e1e16ec70437d92717bb4eb6e9b4ffc7f`.
 At the time of this note, the run had started and was still queued/in progress; no successful compile result had yet been observed.
+
+
+## GitHub compile result — 2026-12-30
+
+- Workflow: [brcmfmac compile (CachyOS 7.4)](https://github.com/negr666omg/bcm4350-fix/actions/runs/52707989285)
+- Result: **success**.
+- Source: CachyOS/linux ref `cachyos-7.4.0-5`.
+- Applied patches: `0001-brcmfmac-rspec-and-assoc-diagnostics.patch` and `0002-brcmfmac-bcm4350-firmware-asset-log.patch`.
+- Build command in CI used `LLVM=1 LLVM_IAS=1 KCFLAGS=-DDEBUG KBUILD_MODPOST_WARN=1`.
+- Clang successfully compiled `cfg80211.o`, `debug.o`, the remaining brcmfmac objects and WCC objects; linked `brcmfmac.ko` and `wcc/brcmfmac-wcc.ko`.
+- No C compilation or module-link errors occurred.
+- **Important limitation:** CI used `modules_prepare` and did not build the full kernel, so `Module.symvers` was absent. MODPOST emitted more than 225 unresolved-symbol warnings (suppressed after the first several) and was allowed to continue via `KBUILD_MODPOST_WARN=1`. The resulting artifact is a compile/link smoke test, not a loadable module.
+- CI vermagic: `7.4.0-ga91cac057a7b-dirty SMP preempt mod_unload`, not the user's `7.4.0-6-cachyos`. Do not install the CI artifact.
+- Artifact: `brcmfmac-cachyos-7.4-build`, artifact ID `18222153775`, [download from the Actions run](https://github.com/negr666omg/bcm4350-fix/actions/runs/52707989285).
+- This patch reads and decodes firmware STA_INFO v7 ratespecs and adds diagnostics; it does **not** change firmware rate control, channel width, transmit power, or packet scheduling. It may correct the rates shown by `iw`, but a real throughput improvement has not been demonstrated. No runtime test has been performed.
