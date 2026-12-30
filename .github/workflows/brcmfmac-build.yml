@@ -59,9 +59,17 @@ jobs:
           KVER="$(meta KVER)"
           VERMAGIC="$(meta BRCMFMAC_VERMAGIC)"
           WCC_SRCVERSION="$(meta WCC_SRCVERSION)"
-          [[ "$KVER" =~ ^[A-Za-z0-9._+-]+$ ]]
-          [[ "$VERMAGIC" == "$KVER "* ]]
-          [[ "$WCC_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]]
+          if [[ -z "$KVER" || -z "$VERMAGIC" || -z "$WCC_SRCVERSION" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Mega-dump predates the exact-ABI metadata fields; publish a fresh dump with the updated collector."
+            exit 0
+          fi
+          if ! [[ "$KVER" =~ ^[A-Za-z0-9._+-]+$ ]] ||
+             [[ "$VERMAGIC" != "$KVER "* ]] ||
+             ! [[ "$WCC_SRCVERSION" =~ ^[A-Fa-f0-9]+$ ]]; then
+            echo "::error::Kernel metadata in mega-dump is malformed or inconsistent."
+            exit 1
+          fi
           REQUIRED="$ABI_DIR/kernel.config $ABI_DIR/Module.symvers $ABI_DIR/include-config-auto.conf $ABI_DIR/include-config-kernel.release $ABI_DIR/include-generated-autoconf.h $ABI_DIR/include-generated-utsrelease.h $ABI_DIR/include-generated-bounds.h $ABI_DIR/include-generated-asm-offsets.h $ABI_DIR/generated-build-headers.tar.gz"
           for file in $REQUIRED; do
             if [[ ! -s "$file" ]]; then
